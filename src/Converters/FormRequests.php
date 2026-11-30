@@ -68,8 +68,10 @@ class FormRequests extends Converter
 
     protected function resolveDefinition($rules): string
     {
-        $internalDefinition = collect($rules)
-            ->map($this->toDefinition(...))
+        $rulesCollection = collect($rules);
+
+        $internalDefinition = $rulesCollection
+            ->map(fn ($fieldRules, $key) => $this->toDefinition($fieldRules, $key, 1, $rulesCollection))
             ->values()
             ->implode(PHP_EOL);
 
@@ -107,14 +109,16 @@ class FormRequests extends Converter
         );
     }
 
-    protected function toDefinition($rules, $key, $indent = 1)
+    protected function toDefinition($rules, $key, $indent = 1, ?Collection $allRules = null)
     {
+        $rawKey = $key;
         $key = TypeScript::quoteKey($key);
         $def = TypeScript::indent($key, $indent);
 
-        if (($rules instanceof Collection && array_is_list($rules->all())) || (is_array($rules) && array_is_list($rules))) {
+        if ($this->isRuleList($rules)) {
             $collection = $rules instanceof Collection ? $rules : collect($rules);
-            $rulesHelper = new Rules($collection);
+            $elementType = $allRules ? $this->resolveElementType($allRules, (string) $rawKey) : null;
+            $rulesHelper = new Rules($collection, $elementType);
 
             if ($rulesHelper->isRequired()) {
                 $def .= ': ';
@@ -158,5 +162,26 @@ class FormRequests extends Converter
         }
 
         return $def;
+    }
+
+    protected function resolveElementType(Collection $allRules, string $key): ?string
+    {
+        $wildcardKey = $key.'.*';
+        $wildcardRules = $allRules->get($wildcardKey);
+
+        if (! $this->isRuleList($wildcardRules)) {
+            return null;
+        }
+
+        return (new Rules(
+            $wildcardRules instanceof Collection ? $wildcardRules : collect($wildcardRules),
+            $this->resolveElementType($allRules, $wildcardKey),
+        ))->resolveFieldType();
+    }
+
+    protected function isRuleList(mixed $rules): bool
+    {
+        return ($rules instanceof Collection && array_is_list($rules->all()))
+            || (is_array($rules) && array_is_list($rules));
     }
 }

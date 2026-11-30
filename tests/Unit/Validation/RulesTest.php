@@ -15,6 +15,17 @@ class RulesTest extends TestCase
         $this->assertSame('unknown[]', $this->resolve(['Array', []]));
     }
 
+    public function test_array_rule_with_element_type_uses_inferred_element_type(): void
+    {
+        $this->assertSame('string[]', $this->resolveWithElementType('string', ['Array', []]));
+        $this->assertSame('File[] | null', $this->resolveWithElementType('File', ['Nullable', []], ['Array', []]));
+    }
+
+    public function test_array_rule_with_union_element_type_parenthesizes_element_type(): void
+    {
+        $this->assertSame('(string | null)[]', $this->resolveWithElementType('string | null', ['Array', []]));
+    }
+
     public function test_array_rule_with_keys_is_an_object_of_optional_keys(): void
     {
         $this->assertSame(
@@ -64,6 +75,11 @@ class RulesTest extends TestCase
 
     protected function resolve(array ...$rules): string
     {
-        return (new Rules(new Collection(array_map(fn (array $rule) => new Rule($rule), $rules))))->resolveFieldType();
+        return $this->resolveWithElementType(null, ...$rules);
+    }
+
+    protected function resolveWithElementType(?string $elementType, array ...$rules): string
+    {
+        return (new Rules(new Collection(array_map(fn (array $rule) => new Rule($rule), $rules)), $elementType))->resolveFieldType();
     }
 }

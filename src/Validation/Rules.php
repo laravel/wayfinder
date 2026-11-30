@@ -11,6 +11,7 @@ class Rules
 {
     public function __construct(
         protected Collection $rules,
+        protected ?string $elementType = null,
     ) {
         //
     }
@@ -65,7 +66,13 @@ class Rules
 
         if ($arrayRule = $this->getRule('Array')) {
             if (! $arrayRule->hasParams()) {
-                return 'unknown[]';
+                $elementType = $this->elementType ?? 'unknown';
+
+                if (str_contains($elementType, ' | ')) {
+                    return "({$elementType})[]";
+                }
+
+                return "{$elementType}[]";
             }
 
             // https://laravel.com/docs/validation#rule-array
