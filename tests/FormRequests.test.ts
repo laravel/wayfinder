@@ -40,6 +40,20 @@ describe("FormRequests", () => {
         >();
     });
 
+    test("array rules with wildcard element rules infer element type", () => {
+        type Request = App.Http.Controllers.PostController.Store.Request;
+
+        expectTypeOf<Request["tags"]>().toEqualTypeOf<
+            string[] | null | undefined
+        >();
+        expectTypeOf<Request["meta.keywords"]>().toEqualTypeOf<
+            string[] | null | undefined
+        >();
+        expectTypeOf<Request["photos"]>().toEqualTypeOf<
+            File[] | null | undefined
+        >();
+    });
+
     test("StorePostRequest generates typed fields", () => {
         const content = readFileSync(typesPath, "utf-8");
         // The Request type should include fields from StorePostRequest
