@@ -70,6 +70,7 @@ Route::get('/invalid-js-name', function () {
 
 Route::post('/optional/{parameter?}', [OptionalController::class, 'optional'])->name('optional');
 Route::post('/many-optional/{one?}/{two?}/{three?}', [OptionalController::class, 'manyOptional']);
+Route::post('/{locale?}', [OptionalController::class, 'locale']);
 
 Route::get('/users/{user}', [ModelBindingController::class, 'show']);
 Route::get('/users/by-token/{user:remember_token}', [ModelBindingController::class, 'nullableBinding']);
