@@ -398,7 +398,7 @@ class RouteMethod
                 );
             }
 
-            $urlReplace[] = '.replace(/\/+$/, "")';
+            $urlReplace[] = '.replace(/(.)\/+$/, "$1")';
 
             $urlReplace = implode(
                 PHP_EOL,
