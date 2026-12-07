@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import {
+    locale,
     manyOptional,
     optional,
 } from "../workbench/resources/js/actions/App/Http/Controllers/OptionalController";
@@ -42,5 +43,12 @@ describe("manyOptional", async () => {
         expect(manyOptional.definition.url).toBe(
             "/many-optional/{one?}/{two?}/{three?}",
         );
+    });
+});
+
+describe("locale", async () => {
+    test("url", () => {
+        expect(locale.url()).toBe("/");
+        expect(locale.url({ locale: "en" })).toBe("/en");
     });
 });
