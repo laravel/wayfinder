@@ -61,7 +61,7 @@
 @foreach ($parameters as $parameter)
             .replace(@js($parameter->placeholder), {!! $parsedArgs !!}.{!! $parameter->name !!}{!! when($parameter->optional, '?') !!}.toString(){!! when($parameter->optional, " ?? ''") !!})
     @if ($loop->last)
-            .replace(/\/+$/, '')
+            .replace(/(.)\/+$/, '$1')
     @endif
 @endforeach + queryParams({!! $options !!})
 }
