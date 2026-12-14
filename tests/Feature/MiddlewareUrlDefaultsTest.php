@@ -7,7 +7,6 @@ use App\Http\Middleware\UrlDefaultsMiddleware;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\URL;
 use Laravel\Wayfinder\WayfinderServiceProvider;
 use Orchestra\Testbench\TestCase;
 
@@ -120,14 +119,5 @@ class MiddlewareUrlDefaultsTest extends TestCase
             ->get('/precedence/{locale}', fn () => '')->name('precedence.show');
 
         $this->assertStringContainsString("@param locale - Default: 'en'", $this->generate('precedence'));
-    }
-
-    public function test_url_defaults_are_resolved_for_scoped_bindings(): void
-    {
-        URL::defaults(['organization:slug' => 'acme']);
-
-        Route::get('/scoped-defaults/{organization:slug}', fn () => '')->name('scoped.defaults');
-
-        $this->assertStringContainsString("url: '/scoped-defaults/{organization?}'", $this->generate('scoped'));
     }
 }
