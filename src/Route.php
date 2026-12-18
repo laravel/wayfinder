@@ -22,7 +22,11 @@ class Route
         private ?string $forcedScheme,
         private ?string $forcedRoot
     ) {
-        //
+        foreach ($base->bindingFields() as $name => $field) {
+            if ($paramDefaults->has("{$name}:{$field}")) {
+                $this->paramDefaults = $this->paramDefaults->merge([$name => $paramDefaults->get("{$name}:{$field}")]);
+            }
+        }
     }
 
     public function hasController(): bool
