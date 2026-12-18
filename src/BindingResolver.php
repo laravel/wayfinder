@@ -37,7 +37,24 @@ class BindingResolver
 
     public static function resolveTypeAndKey(string $routable, $key): array
     {
-        $booted = self::$booted[$routable] ??= app($routable);
+        // Route parameters may be type-hinted with an abstract class or
+        // interface (e.g. Illuminate\Database\Eloquent\Model itself, as
+        // registered by some packages). Those cannot be instantiated to
+        // inspect the route key or columns, so fall back to the default
+        // string | number parameter type instead of crashing generation.
+        if (! class_exists($routable) && ! interface_exists($routable)) {
+            return [null, $key];
+        }
+
+        if ((new ReflectionClass($routable))->isAbstract()) {
+            return [null, $key];
+        }
+
+        try {
+            $booted = self::$booted[$routable] ??= app($routable);
+        } catch (Throwable) {
+            return [null, $key];
+        }
 
         $key ??= $booted->getRouteKeyName();
 
