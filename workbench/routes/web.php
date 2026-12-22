@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OrderStatus;
 use App\Http\Controllers\AnonymousMiddlewareController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ClassReferenceController;
@@ -78,6 +79,8 @@ Route::get('/users/by-token/{user:remember_token}', [ModelBindingController::cla
 
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-defaults/{locale}', [UrlDefaultsController::class, 'onlyDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-defaults/{locale}/also/{timezone}', [UrlDefaultsController::class, 'mixedDefaults']);
+Route::middleware(UrlDefaultsMiddleware::class)->post('/with-scoped-defaults/{team:slug}', [UrlDefaultsController::class, 'scopedDefaults']);
+Route::middleware(UrlDefaultsMiddleware::class)->post('/with-request-defaults/{account}/edit', [UrlDefaultsController::class, 'requestDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-quoted-defaults/{quoted}', [UrlDefaultsController::class, 'quotedDefaults']);
 
 Route::get('/keys/{key}', [KeyController::class, 'show']);
@@ -118,6 +121,8 @@ Route::get('/anonymous-middleware', [AnonymousMiddlewareController::class, 'show
 Route::get('/package-route', function () {
     //
 })->name('my-package::store');
+
+Route::get('/statuses/{status}', fn (OrderStatus $status) => ['status' => $status])->name('statuses.show');
 
 Route::get('/dashed-route', function () {
     return 'Dashed';
