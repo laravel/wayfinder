@@ -23,7 +23,7 @@ class TypeScriptConverterTest extends TestCase
 
         $result = $this->converter->convert($arrayShape);
 
-        $this->assertSame('Record<string, unknown>', $result);
+        $this->assertSame('Record<string, unknown> | []', $result);
     }
 
     public function test_array_shape_with_number_key_produces_array_type(): void
@@ -41,7 +41,7 @@ class TypeScriptConverterTest extends TestCase
 
         $result = $this->converter->convert($arrayShape);
 
-        $this->assertSame('Record<string, number>', $result);
+        $this->assertSame('Record<string, number> | []', $result);
     }
 
     public function test_array_type_produces_array_type(): void
@@ -77,7 +77,23 @@ class TypeScriptConverterTest extends TestCase
         $array = Types\Type::arrayShape(Types\Type::string(), Types\Type::int())->nullable();
         $union = Types\Type::union(Types\Type::int(), Types\Type::string())->nullable();
 
-        $this->assertSame('Record<string, number> | null', $this->converter->convert($array));
+        $this->assertSame('Record<string, number> | [] | null', $this->converter->convert($array));
         $this->assertSame('number | string | null', $this->converter->convert($union));
+    }
+
+    public function test_a_shape_that_can_lose_every_key_accepts_an_empty_array(): void
+    {
+        $filters = Types\Type::array(['sold' => Types\Type::bool()->optional()]);
+        $book = Types\Type::array(['id' => Types\Type::int(), 'sold' => Types\Type::bool()->optional()]);
+
+        $this->assertSame('object & { sold?: boolean }', $this->converter->convert($filters));
+        $this->assertSame('{ id: number, sold?: boolean }', $this->converter->convert($book));
+    }
+
+    public function test_a_shape_with_unknown_keys_is_open(): void
+    {
+        $book = Types\Type::array(['id' => Types\Type::int()])->withUnknownKeys();
+
+        $this->assertSame('{ id: number, [key: string]: unknown }', $this->converter->convert($book));
     }
 }

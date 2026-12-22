@@ -76,7 +76,7 @@ class ResourceDataTest extends TestCase
         $this->requiresTypedPayloads();
 
         $this->assertSame(
-            '{ data: Record<string, { id: number }> }',
+            '{ data: Record<string, { id: number }> | [] }',
             $this->convert(Type::arrayShape(Type::string(), Type::array(['id' => Type::int()])), wrap: 'data'),
         );
     }
