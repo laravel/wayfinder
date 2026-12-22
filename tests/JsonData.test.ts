@@ -30,4 +30,14 @@ describe("JsonData", () => {
         const content = readFileSync(typesPath, "utf-8");
         expect(content).toContain("export namespace Users");
     });
+
+    test("response()->json() types the response", () => {
+        const content = readFileSync(typesPath, "utf-8");
+        expect(content).toContain(
+            "export type Response = { status: string, version: string, uptime: number }",
+        );
+        expect(content).toContain(
+            "export type Response = { users: { id: number, name: string }[], total: number }",
+        );
+    });
 });

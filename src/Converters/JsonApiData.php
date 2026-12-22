@@ -4,6 +4,7 @@ namespace Laravel\Wayfinder\Converters;
 
 use Laravel\Ranger\Components\JsonApiResponse;
 use Laravel\Ranger\Components\Route;
+use Laravel\Surveyor\Types\Contracts\Type;
 use Laravel\Wayfinder\Langs\TypeScript;
 
 class JsonApiData extends Converter
@@ -32,7 +33,7 @@ class JsonApiData extends Converter
 
         if (! empty($response->links)) {
             $resourceObject->key('links')
-                ->value((string) TypeScript::objectToTypeObject($response->links, false))
+                ->value($response->links instanceof Type ? TypeScript::fromSurveyorType($response->links) : (string) TypeScript::objectToTypeObject($response->links, false))
                 ->optional();
         }
 
@@ -44,10 +45,19 @@ class JsonApiData extends Converter
 
         $dataType = (string) $resourceObject;
 
-        if ($response->isCollection) {
-            return '{ data: '.$dataType.'[] }';
+        $document = TypeScript::typeObject();
+        $document->key('data')->value($response->isCollection ? $dataType.'[]' : $dataType);
+
+        if (! empty($response->relationships)) {
+            $document->key('included')
+                ->value('{ id: string, type: string, attributes?: Record<string, unknown>, relationships?: Record<string, unknown>, links?: Record<string, unknown>, meta?: Record<string, unknown> }[]')
+                ->optional();
         }
 
-        return '{ data: '.$dataType.' }';
+        foreach ($response->additional as $key => $type) {
+            $document->key($key)->value($type instanceof Type ? TypeScript::fromSurveyorType($type) : (string) $type);
+        }
+
+        return (string) $document;
     }
 }
