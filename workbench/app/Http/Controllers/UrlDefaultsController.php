@@ -14,6 +14,11 @@ class UrlDefaultsController
         //
     }
 
+    public function severalDefaults()
+    {
+        //
+    }
+
     public function scopedDefaults()
     {
         //

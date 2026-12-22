@@ -32,7 +32,7 @@ class Models extends Converter
             $model->name,
             TypeScript::type(
                 str($model->name)->afterLast('\\'),
-                TypeScript::objectToTypeObject($properties, false),
+                TypeScript::objectToTypeObject($properties, false, open: $model->hasUnknownColumns()),
             )
                 ->referenceClass($model->name, $model->filePath())
                 ->export(),
