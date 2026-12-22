@@ -200,7 +200,7 @@ class TypeScript
     public static function objectToRecord(array|Collection $values, $quote = true, $inline = false, $open = false): ObjectBuilder|VariableBuilder
     {
         if (count($values) === 0) {
-            return self::block('Record<string, never>');
+            return self::block($open ? 'Record<string, unknown>' : 'Record<string, never>');
         }
 
         $object = self::object()->inline($inline)->open($open);
@@ -226,7 +226,7 @@ class TypeScript
     public static function objectToTypeObject(array|Collection $values, $quote = true, $inline = false, $open = false): TypeObjectBuilder|VariableBuilder
     {
         if (count($values) === 0) {
-            return self::block('Record<string, never>');
+            return self::block($open ? 'Record<string, unknown>' : 'Record<string, never>');
         }
 
         $object = self::typeObject()->inline($inline)->open($open);

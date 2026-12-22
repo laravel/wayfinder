@@ -50,6 +50,8 @@ class StorePostRequest extends FormRequest
             'document' => ['required', 'mimes:pdf,docx'],
             'scan' => ['required', 'mimetypes:application/pdf'],
             'archive' => ['required', 'extensions:zip'],
+            'category' => ['required', Rule::exists('categories', 'id')],
+            'labels.*' => [Rule::exists('labels', 'name')],
             'photos' => ['nullable', 'array'],
             'photos.*' => ['image'],
             'crop' => ['nullable', 'array'],

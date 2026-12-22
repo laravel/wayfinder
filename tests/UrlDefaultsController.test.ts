@@ -5,6 +5,7 @@ import {
     onlyDefaults,
     requestDefaults,
     scopedDefaults,
+    severalDefaults,
 } from "../workbench/resources/js/wayfinder/App/Http/Controllers/UrlDefaultsController";
 
 describe("onlyDefault", async () => {
@@ -46,6 +47,18 @@ describe("mixedDefault", async () => {
             url: "/with-defaults/es/also/UTC",
             method: "post",
         });
+    });
+});
+
+describe("several defaults", () => {
+    test("any of them can be passed without the others", () => {
+        expect(severalDefaults.url()).toBe("/with-several-defaults/en/front");
+        expect(severalDefaults.url({ desk: "back" })).toBe(
+            "/with-several-defaults/en/back",
+        );
+        expect(severalDefaults.url({ page: 2 })).toBe(
+            "/with-several-defaults/en/front/2",
+        );
     });
 });
 
