@@ -6,6 +6,7 @@ use Illuminate\Support\Str;
 use Laravel\Ranger\Components\InertiaResponse;
 use Laravel\Ranger\Components\Route;
 use Laravel\Wayfinder\Langs\TypeScript;
+use Laravel\Wayfinder\Support\ResourceProps;
 use Laravel\Wayfinder\Support\RouteTypes;
 
 class InertiaData extends Converter
@@ -37,6 +38,6 @@ class InertiaData extends Converter
             return $sharedData;
         }
 
-        return $sharedData.' & '.TypeScript::objectToTypeObject($response->data, false);
+        return $sharedData.' & '.TypeScript::objectToTypeObject(array_map(ResourceProps::wrap(...), $response->data), false);
     }
 }
