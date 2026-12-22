@@ -14,23 +14,49 @@ type Method =
 type UrlDefaults = Record<string, unknown>;
 
 let urlDefaults: () => UrlDefaults = () => ({});
+let urlBase: () => string = () => "";
+
+type RouteTypes<TRequest = unknown, TResponse = unknown> = {
+    /** Only there for RequestOf and ResponseOf to read; never set. */
+    readonly __types?: { request: TRequest; response: TResponse };
+};
 
 export type RouteDefinition<
     TMethod extends Method | Method[],
     TComponent extends string | Record<string, string> | undefined = undefined,
+    TRequest = unknown,
+    TResponse = unknown,
 > = {
     url: string;
     component?: TComponent;
-} & (TMethod extends Method[] ? { methods: TMethod } : { method: TMethod });
+} & RouteTypes<TRequest, TResponse> & (TMethod extends Method[] ? { methods: TMethod } : { method: TMethod });
 
 export type RouteFormDefinition<
     TMethod extends Method,
     TComponent extends string | Record<string, string> | undefined = undefined,
+    TRequest = unknown,
+    TResponse = unknown,
 > = {
     action: string;
     method: TMethod;
     component?: TComponent;
-};
+} & RouteTypes<TRequest, TResponse>;
+
+type TypesOf<T> = T extends (...args: never[]) => infer TReturn
+    ? TypesOf<TReturn>
+    : T extends RouteTypes<infer TRequest, infer TResponse>
+      ? { request: TRequest; response: TResponse }
+      : never;
+
+/** What a route accepts: `RequestOf<typeof store>`. */
+export type RequestOf<T> = [TypesOf<T>] extends [never]
+    ? never
+    : TypesOf<T>["request"];
+
+/** What a route answers with. For an Inertia route, that's the page's props. */
+export type ResponseOf<T> = [TypesOf<T>] extends [never]
+    ? never
+    : TypesOf<T>["response"];
 
 export type RouteQueryOptions = {
     query?: QueryParams;
@@ -166,12 +192,16 @@ export const validateParameters = (
 export const requireParameter = <T>(
     value: T,
     name: string,
-): Exclude<T, null> => {
-    if (value === null) {
-        throw Error(`Parameter "${name}" is null. Unable to generate a URL.`);
+): NonNullable<T> => {
+    if (value === null || value === undefined) {
+        throw Error(
+            value === null
+                ? `Parameter "${name}" is null. Unable to generate a URL.`
+                : `Parameter "${name}" is missing. Pass it or set it with setUrlDefaults().`,
+        );
     }
 
-    return value as Exclude<T, null>;
+    return value;
 };
 
 export const setUrlDefaults = (params: UrlDefaults | (() => UrlDefaults)) => {
@@ -188,6 +218,30 @@ export const addUrlDefault = (
         ...previousDefaults(),
         [key]: value,
     });
+};
+
+/**
+ * Puts a path or a whole origin in front of every URL that doesn't name a
+ * domain of its own.
+ */
+export const setUrlBase = (base: string | (() => string)) => {
+    urlBase = typeof base === "function" ? base : () => base;
+};
+
+export const applyUrlBase = (url: string) => {
+    if (url.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(url)) {
+        return url;
+    }
+
+    const base = urlBase().replace(/\/+$/, "");
+
+    if (base === "") {
+        return url;
+    }
+
+    const prefix = /^(\/|[a-z][a-z\d+.-]*:)/i.test(base) ? base : `/${base}`;
+
+    return url === "/" ? prefix : `${prefix}${url}`;
 };
 
 export const applyUrlDefaults = <T extends UrlDefaults | undefined>(

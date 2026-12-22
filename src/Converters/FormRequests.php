@@ -131,18 +131,18 @@ class FormRequests extends Converter
         return $root;
     }
 
-    protected function renderObject(array $children): string
+    protected function renderObject(array $children, string $path = ''): string
     {
         $fields = collect($children)
             ->reject(fn ($node, $key) => $key === '*')
             ->map(fn ($node, $key) => TypeScript::quoteKey((string) $key)
-                .($this->isRequired($node) ? '' : '?')
-                .': '.$this->renderNode($node));
+                .($this->isRequired($node, $path) ? '' : '?')
+                .': '.$this->renderNode($node, ltrim("{$path}.{$key}", '.')));
 
         return '{ '.$fields->implode(', ').' }';
     }
 
-    protected function renderNode(array $node): string
+    protected function renderNode(array $node, string $path = ''): string
     {
         $rules = $node['rules'] ? new Rules($node['rules']) : null;
         $children = $node['children'];
@@ -152,8 +152,8 @@ class FormRequests extends Converter
         }
 
         $type = array_keys($children) === ['*']
-            ? $this->arrayOf($this->renderNode($children['*']))
-            : $this->renderObject($children);
+            ? $this->arrayOf($this->renderNode($children['*'], $path.'.*'))
+            : $this->renderObject($children, $path);
 
         return $rules?->isNullable() ? $type.' | null' : $type;
     }
@@ -167,10 +167,12 @@ class FormRequests extends Converter
      * A parent without rules of its own must be present whenever one of its
      * named children is required, matching how Laravel validates dotted keys.
      */
-    protected function isRequired(array $node): bool
+    protected function isRequired(array $node, string $parent = ''): bool
     {
         if ($node['rules']) {
-            return (new Rules($node['rules']))->isRequired();
+            $rules = new Rules($node['rules']);
+
+            return $rules->isRequired() || ($parent !== '' && $rules->isRequiredWith($parent));
         }
 
         return collect($node['children'])
