@@ -147,6 +147,10 @@ class TypeScriptConverter extends AbstractConverter
 
     protected function convertCollectionType(Types\ClassType $result): string
     {
+        if ($result->contents() !== null) {
+            return $this->convert($result->contents());
+        }
+
         $genericTypes = array_values($result->genericTypes());
 
         return match (count($genericTypes)) {
