@@ -8,11 +8,15 @@ use Illuminate\Config\Repository;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
+use Laravel\Ranger\Collectors\Collector;
+use Laravel\Ranger\Components\Model;
 use Laravel\Ranger\Ranger;
 use Laravel\Ranger\Support\Config as RangerConfig;
 use Laravel\Ranger\Support\Inventory;
 use Laravel\Surveyor\Analyzer\AnalyzedCache;
+use Laravel\Surveyor\Analyzer\ModelTable;
 use Laravel\Surveyor\Support\Markers;
+use Laravel\Surveyor\Support\Util;
 use Laravel\Wayfinder\Converters\BroadcastChannels;
 use Laravel\Wayfinder\Converters\BroadcastEvents;
 use Laravel\Wayfinder\Converters\Enums;
@@ -31,8 +35,10 @@ use RecursiveIteratorIterator;
 use ReflectionClass;
 use SplFileInfo;
 use Symfony\Component\Finder\Finder;
+use Throwable;
 
 use function Illuminate\Filesystem\join_paths;
+use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\progress;
 use function Laravel\Prompts\warning;
@@ -66,6 +72,12 @@ class GenerateCommand extends Command
      */
     protected $results = [];
 
+    /** @var list<class-string> */
+    protected array $unreadModels = [];
+
+    /** @var array<class-string<Collector>, Throwable> */
+    protected array $failures = [];
+
     public function __construct(
         protected Ranger $ranger,
         protected Filesystem $files,
@@ -93,6 +105,8 @@ class GenerateCommand extends Command
 
         TypeScript::reset();
         $this->results = [];
+        $this->unreadModels = [];
+        $this->failures = [];
         $this->ranger = app(Ranger::class);
 
         $cacheDirectory = $this->versionedCacheDirectory($this->config->get('wayfinder.cache.directory'));
@@ -132,7 +146,14 @@ class GenerateCommand extends Command
         Path::setAppPaths(...$appPaths);
 
         if ($this->config->get('wayfinder.generate.models', true)) {
-            $this->ranger->onModel(fn ($model) => $this->results[] = $modelConverter->convert($model));
+            $this->ranger->onModel(function (Model $model) use ($modelConverter) {
+                // Apps often leave out the tables of package features they don't use.
+                if ($model->hasUnknownColumns() && ! Util::isVendorPath($model->filePath() ?? '')) {
+                    $this->unreadModels[] = $model->name;
+                }
+
+                $this->results[] = $modelConverter->convert($model);
+            });
         }
 
         if ($this->config->get('wayfinder.generate.inertia.shared_data', true)) {
@@ -187,13 +208,56 @@ class GenerateCommand extends Command
             ),
         );
 
+        $this->ranger->onFailure(function (string $collector, Throwable $e) {
+            $this->failures[$collector] ??= $e;
+        });
+
         $this->ranger->walk();
 
         $this->writeFiles();
 
+        $this->reportUnreadModels();
+
+        if ($this->failures !== []) {
+            $this->reportFailures();
+
+            return self::FAILURE;
+        }
+
         if ($cacheEnabled) {
             AnalyzedCache::pruneUntouched();
         }
+
+        return self::SUCCESS;
+    }
+
+    protected function reportUnreadModels(): void
+    {
+        if ($this->unreadModels === []) {
+            return;
+        }
+
+        $names = implode(', ', array_map(class_basename(...), $this->unreadModels));
+
+        warning("No columns found for these models, so their types only have what their code describes: {$names}.");
+
+        foreach (ModelTable::unreachable() as $connection => $e) {
+            // A query's own message repeats the whole query.
+            $reason = ($e->getPrevious() ?? $e)->getMessage();
+
+            warning("The [{$connection}] database can't be reached: {$reason}");
+        }
+    }
+
+    protected function reportFailures(): void
+    {
+        foreach ($this->failures as $collector => $e) {
+            $subject = str(class_basename($collector))->headline()->lower();
+
+            error("Wayfinder left out the {$subject}: {$e->getMessage()} ({$e->getFile()}:{$e->getLine()})");
+        }
+
+        warning('Everything else is up to date. Files from earlier runs were kept.');
     }
 
     /**
@@ -413,7 +477,10 @@ class GenerateCommand extends Command
         // cleanDirectory() that caused Vite to surface "Failed to load url" /
         // "queryParams is not defined" errors when its watcher saw the entire
         // output dir disappear and reappear on every regeneration.
-        $this->pruneStaleFiles($this->generatedDirectory, $writtenPaths);
+        // After a failure, a file that wasn't written may still be wanted.
+        if ($this->failures === []) {
+            $this->pruneStaleFiles($this->generatedDirectory, $writtenPaths);
+        }
 
         info('Writing barrel files...');
 

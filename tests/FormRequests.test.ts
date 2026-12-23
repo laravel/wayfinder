@@ -50,6 +50,11 @@ describe("FormRequests", () => {
         expectTypeOf<Store["links"]>().toEqualTypeOf<{ url: string }[] | null | undefined>();
     });
 
+    test("a value that has to exist in a column is a string or a number", () => {
+        expectTypeOf<Store["category"]>().toEqualTypeOf<string | number>();
+        expectTypeOf<Store["labels"]>().toEqualTypeOf<(string | number)[] | undefined>();
+    });
+
     test("no dotted keys leak into the type", () => {
         expectTypeOf<Store>().not.toHaveProperty("tags.*");
         expectTypeOf<Store>().not.toHaveProperty("meta.description");

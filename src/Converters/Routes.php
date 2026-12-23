@@ -391,7 +391,7 @@ class Routes extends Converter
             }
         }
 
-        if ($routes->first(fn (Route $route) => $route->parameters()->first(fn (RouteParameter $parameter) => $parameter->optional))) {
+        if ($routes->first(fn (Route $route) => $route->parameters()->contains(RouteMethod::canBeLeftOff(...)))) {
             $this->imports[$path]->add($pathKey, 'validateParameters');
         }
 
