@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Stringable;
 use Laravel\Surveyor\Analyzer\ArrayableResolver;
+use Laravel\Surveyor\Analyzer\ModelAnalyzer;
 use Laravel\Surveyor\Types;
 use Laravel\Surveyor\Types\Contracts\Type;
 use Laravel\Wayfinder\Langs\TypeScript;
@@ -133,7 +134,7 @@ class TypeScriptConverter extends AbstractConverter
             is_a($class, DateTimeInterface::class, true) => 'string',
             is_a($class, Collection::class, true) => $this->convertCollectionType($result),
             // Models get a generated type of their own, so they're referenced rather than inlined.
-            is_a($class, Model::class, true) => TypeScript::classReference($class),
+            is_a($class, Model::class, true) => $this->convertModel($result, $class),
             default => null,
         };
 
@@ -168,6 +169,23 @@ class TypeScriptConverter extends AbstractConverter
     protected function convertNumberResult(Types\IntType|Types\FloatType|Types\NumberType $result): string
     {
         return $this->decorate('number', $result);
+    }
+
+    protected function convertModel(Types\ClassType $result, string $class): string
+    {
+        $reference = TypeScript::classReference($class);
+
+        if ($result->columns() === null && $result->assigned() === []) {
+            return $reference;
+        }
+
+        ['missing' => $missing, 'extra' => $extra] = app(ModelAnalyzer::class)->differences($result);
+
+        if ($missing !== []) {
+            $reference = "Omit<{$reference}, ".implode(' | ', array_map(TypeScript::quote(...), $missing)).'>';
+        }
+
+        return $extra === [] ? $reference : $reference.' & '.TypeScript::objectToTypeObject($extra, false);
     }
 
     protected function decorate(string $type, Type $result): string
