@@ -13,16 +13,12 @@ class InertiaData extends Converter
 {
     public function convert(InertiaResponse $response, Route $route): ?string
     {
-        $normalized = str_replace('::', '/', $response->component);
-        $fqn = str($normalized)
-            ->explode('/')
-            ->map(fn ($part) => Str::studly($part))
-            ->prepend('Inertia.Pages')
-            ->join('.');
-        $name = str($normalized)
-            ->afterLast('/')
-            ->afterLast('.')
-            ->studly();
+        $segments = str(str_replace('::', '/', $response->component))
+            ->split('/[\/.]/')
+            // A page can be called errors/404, which is no name for a type.
+            ->map(fn (string $part) => TypeScript::safeMethod(Str::studly($part), '_'));
+        $fqn = $segments->prepend('Inertia.Pages')->join('.');
+        $name = $segments->last();
         $type = $this->getType($response);
 
         RouteTypes::reference(TypeScript::addFqnToNamespaced($fqn, TypeScript::type($name, $type)->export()), $route);

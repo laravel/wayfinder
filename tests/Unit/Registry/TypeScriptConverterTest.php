@@ -17,6 +17,13 @@ class TypeScriptConverterTest extends TestCase
         $this->converter = new TypeScriptConverter;
     }
 
+    public function test_a_key_named_after_its_type_keeps_its_type(): void
+    {
+        $array = Types\Type::array(['number' => Types\Type::int(), 'string' => Types\Type::string()]);
+
+        $this->assertSame('{ number: number, string: string }', preg_replace('/\s+/', ' ', $this->converter->convert($array)));
+    }
+
     public function test_array_shape_with_unknown_key_produces_record_type(): void
     {
         $arrayShape = Types\Type::arrayShape(Types\Type::mixed(), Types\Type::mixed());

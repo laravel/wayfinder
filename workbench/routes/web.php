@@ -109,6 +109,7 @@ Route::match(['put', 'patch'], '/shared-uri/{name}', SharedUriController::class)
 
 Route::match(['QUERY'], '/search', [SearchController::class, 'index'])->name('search.index');
 Route::match(['GET', 'QUERY'], '/search/{type}', [SearchController::class, 'show'])->name('search.show');
+Route::match(['GET', 'LOCK'], '/lockers', fn () => '')->name('lockers.show');
 
 Route::get('/disallowed/delete', [DisallowedMethodNameController::class, 'delete']);
 Route::get('/disallowed/404', [DisallowedMethodNameController::class, '404'])->name('disallowed.404');
@@ -156,6 +157,7 @@ Route::get('/inertia/users-list', [InertiaController::class, 'usersList'])->name
 
 Route::get('/inertia/modular/login', [ModularInertiaController::class, 'login'])->name('inertia.modular.login');
 Route::get('/inertia/modular/register', [ModularInertiaController::class, 'register'])->name('inertia.modular.register');
+Route::get('/inertia/modular/missing', [ModularInertiaController::class, 'missing'])->name('inertia.modular.missing');
 
 Route::get('/inertia/duplicate', [DuplicateInertiaController::class, 'duplicate'])->name('inertia.duplicate');
 Route::get('/inertia/duplicate-with-data', [DuplicateInertiaController::class, 'duplicateWithData'])->name('inertia.duplicate.with-data');

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { index, show } from "../workbench/resources/js/wayfinder/App/Http/Controllers/SearchController";
+import {
+    index,
+    show,
+} from "../workbench/resources/js/wayfinder/App/Http/Controllers/SearchController";
+import lockers from "../workbench/resources/js/wayfinder/routes/lockers";
 import photos from "../workbench/resources/js/wayfinder/routes/photos";
 import search from "../workbench/resources/js/wayfinder/routes/search";
 
@@ -112,5 +116,22 @@ describe("redirect route", () => {
                 method,
             });
         }
+    });
+});
+
+describe("a verb of the app's own", () => {
+    test("lock", () => {
+        expect(lockers.show.lock()).toEqual({
+            url: "/lockers",
+            method: "lock",
+        });
+        expect(lockers.show.definition.methods).toContain("lock");
+    });
+
+    test("form", () => {
+        expect(lockers.show.form.lock()).toEqual({
+            action: "/lockers?_method=LOCK",
+            method: "post",
+        });
     });
 });
