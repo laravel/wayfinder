@@ -32,6 +32,8 @@ describe("FormRequests", () => {
 
     test("wildcard rules type the array's elements", () => {
         expectTypeOf<Store["tags"]>().toEqualTypeOf<string[] | null | undefined>();
+        expectTypeOf<Store["scores"]>().toEqualTypeOf<(number | null)[] | undefined>();
+        expectTypeOf<Store["items"]>().toEqualTypeOf<{ name: string }[] | undefined>();
         expectTypeOf<Store["matrix"]>().toEqualTypeOf<number[][] | undefined>();
     });
 
