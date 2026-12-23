@@ -18,3 +18,11 @@ it("creates a keyed dictionary of routes for multiple routes pointing to the sam
         method: "get",
     });
 });
+
+it("only exports the action itself, not the functions behind it", async () => {
+    const module =
+        await import("../workbench/resources/js/wayfinder/App/Http/Controllers/TwoRoutesSameActionController");
+
+    expect(Object.keys(module).filter((name) => /[0-9a-f]{32}$/.test(name))).toEqual([]);
+    expect(module).toHaveProperty("same");
+});

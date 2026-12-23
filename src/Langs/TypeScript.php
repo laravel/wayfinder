@@ -309,6 +309,47 @@ class TypeScript
         return "\u{27EA}wayfinder:{$name}\u{27EB}";
     }
 
+    /**
+     * The namespaces a type refers to, which a file has to import from types.d.ts.
+     *
+     * @return list<string>
+     */
+    public static function referencedRoots(string $types): array
+    {
+        preg_match_all('/\x{27EA}wayfinder:([A-Za-z_][A-Za-z0-9_]*)\./u', $types, $matches);
+
+        return array_values(array_unique($matches[1]));
+    }
+
+    /**
+     * The members of a union, leaving alone the unions nested inside them.
+     *
+     * @return list<string>
+     */
+    public static function unionMembers(string $type): array
+    {
+        $members = [''];
+        $depth = 0;
+
+        foreach (preg_split('/("(?:\\\\.|[^"\\\\])*"|=>|[{}()\[\]<>]| \| )/', $type, flags: PREG_SPLIT_DELIM_CAPTURE) as $part) {
+            if ($part === ' | ' && $depth === 0) {
+                $members[] = '';
+
+                continue;
+            }
+
+            $depth += match ($part) {
+                '{', '(', '[', '<' => 1,
+                '}', ')', ']', '>' => -1,
+                default => 0,
+            };
+
+            $members[array_key_last($members)] .= $part;
+        }
+
+        return $members;
+    }
+
     public static function resolveClassReferences(string $content): string
     {
         return preg_replace_callback(

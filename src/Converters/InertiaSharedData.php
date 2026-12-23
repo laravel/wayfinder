@@ -88,12 +88,12 @@ class InertiaSharedData extends Converter
 
         $typeObject = TypeScript::objectToTypeObject($object, false);
 
-        preg_match_all('/(?<!\.)([A-Z][a-zA-Z0-9]*)(?=\.[A-Z])/', $typeObject, $matches);
+        $roots = TypeScript::referencedRoots($typeObject);
 
         $importsHelper = Imports::create()->addSideEffect('@inertiajs/core');
 
-        if (count($matches[0]) > 0) {
-            $importsHelper->add('./types', $matches[0]);
+        if ($roots !== []) {
+            $importsHelper->add('./types', $roots);
         }
 
         $imports = [(string) $importsHelper, '', ''];

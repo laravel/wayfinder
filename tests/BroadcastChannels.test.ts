@@ -21,6 +21,10 @@ describe("BroadcastChannels", () => {
         expect(BroadcastChannels.orders("abc")).toBe("orders.abc");
     });
 
+    test("has a parameter named after a reserved word", () => {
+        expect(BroadcastChannels.imports(7)).toBe("imports.7");
+    });
+
     test("has nested channel with parameter", () => {
         expect(typeof BroadcastChannels.user).toBe("function");
         const userChannel = BroadcastChannels.user(42);
