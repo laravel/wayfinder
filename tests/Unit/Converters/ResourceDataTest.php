@@ -49,6 +49,18 @@ class ResourceDataTest extends TestCase
         );
     }
 
+    public function test_additional_data_under_the_wrapper_joins_the_payload(): void
+    {
+        $this->assertSame(
+            '{ data: { id: number, draft: boolean }, saved: boolean }',
+            $this->convert(
+                ['id' => Type::int()],
+                wrap: 'data',
+                additional: ['saved' => Type::bool(), 'data' => Type::array(['draft' => Type::bool()])],
+            ),
+        );
+    }
+
     public function test_unwrapped_array_payload_with_additional_is_nested_under_data(): void
     {
         $this->assertSame(
