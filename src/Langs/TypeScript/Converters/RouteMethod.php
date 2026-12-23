@@ -165,7 +165,7 @@ class RouteMethod
             ->quote();
 
         $func = TypeScript::arrowFunction($this->name)
-            ->export($this->named || ! $this->route->hasInvokableController())
+            ->export(! $this->tmpMethod && ($this->named || ! $this->route->hasInvokableController()))
             ->returnType($this->definitionType('RouteDefinition', $this->route->verbs()->first()->actual))
             ->body($object);
 

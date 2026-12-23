@@ -201,7 +201,7 @@ class TypeScriptConverter extends AbstractConverter
     {
         $union = $this->convertUnionOrIntersection($result->types, '|');
 
-        return $union === 'unknown' || in_array('null', explode(' | ', $union), true) ? $union : $this->decorate($union, $result);
+        return $union === 'unknown' || in_array('null', TypeScript::unionMembers($union), true) ? $union : $this->decorate($union, $result);
     }
 
     protected function convertIntersectionResult(Types\IntersectionType $result): string
@@ -242,6 +242,10 @@ class TypeScriptConverter extends AbstractConverter
             if ($result->isEmpty()) {
                 return 'unknown';
             }
+        }
+
+        if ($glue === '&' && $result->count() > 1) {
+            $result = $result->map(fn ($type) => count(TypeScript::unionMembers($type)) > 1 ? "({$type})" : $type);
         }
 
         return $result->implode(' '.$glue.' ');

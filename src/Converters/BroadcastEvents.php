@@ -62,7 +62,7 @@ class BroadcastEvents extends Converter
             ),
         );
 
-        $namespaceRoots = $this->referencedRoots($eventsInterface->implode(PHP_EOL));
+        $namespaceRoots = TypeScript::referencedRoots($eventsInterface->implode(PHP_EOL));
 
         $content = [];
 
@@ -137,18 +137,6 @@ class BroadcastEvents extends Converter
         }
 
         return (string) TypeScript::objectToTypeObject($event->data->value, false);
-    }
-
-    /**
-     * The namespaces a payload refers to, which have to be imported from types.d.ts.
-     *
-     * @return list<string>
-     */
-    protected function referencedRoots(string $types): array
-    {
-        preg_match_all('/\x{27EA}wayfinder:([A-Za-z_][A-Za-z0-9_]*)\./u', $types, $matches);
-
-        return array_values(array_unique($matches[1]));
     }
 
     /**
