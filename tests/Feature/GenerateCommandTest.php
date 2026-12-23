@@ -2,6 +2,7 @@
 
 use Illuminate\Config\Repository;
 use Illuminate\Filesystem\Filesystem;
+use Laravel\Ranger\Collectors\Enums;
 use Laravel\Wayfinder\Console\GenerateCommand;
 use Symfony\Component\Process\Process;
 
@@ -306,4 +307,33 @@ test('echo events augment the global events interface', function () {
         ->toContain('".App\\\\Events\\\\OrderShipped": { orderId: number, trackingNumber: string, carrier: string }')
         ->toContain('".server.provisioned": { serverId: number, ip: string }')
         ->not->toContain('BaseServerEvent');
+});
+
+test('a collector that fails does not take the others with it', function () {
+    generate($this);
+
+    $enum = join_paths($this->tempPath, 'App', 'Enums', 'PostStatus.ts');
+    $route = join_paths($this->tempPath, 'routes', 'posts', 'index.ts');
+    $this->files->delete($route);
+
+    $this->app->bind(Enums::class, fn () => throw new RuntimeException('Broken enum'));
+
+    $this->artisan('wayfinder:generate', [
+        '--path' => $this->tempPath,
+        '--app-path' => join_paths($this->rootPath, 'workbench', 'app'),
+        '--base-path' => join_paths($this->rootPath, 'workbench'),
+    ])->expectsOutputToContain('Wayfinder left out the enums: Broken enum')->assertFailed();
+
+    expect($route)->toBeFile()->and($enum)->toBeFile();
+});
+
+test('without a database everything but the columns still comes out', function () {
+    $process = runGenerateProcess($this, env: ['DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
+    $types = $this->files->get(join_paths($this->tempPath, 'types.d.ts'));
+
+    expect($process->getExitCode())->toBe(0)
+        ->and(outputOf($process))->toContain('No columns found for these models', "The [mysql] database can't be reached")
+        ->and($types)->toMatch('/export type User = .*\[key: string\]: unknown/')
+        ->and($types)->toContain('export type PostStatus = "draft"')
+        ->and(join_paths($this->tempPath, 'routes', 'posts', 'index.ts'))->toBeFile();
 });

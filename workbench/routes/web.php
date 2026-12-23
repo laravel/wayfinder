@@ -79,6 +79,7 @@ Route::get('/users/by-token/{user:remember_token}', [ModelBindingController::cla
 
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-defaults/{locale}', [UrlDefaultsController::class, 'onlyDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-defaults/{locale}/also/{timezone}', [UrlDefaultsController::class, 'mixedDefaults']);
+Route::middleware(UrlDefaultsMiddleware::class)->post('/with-several-defaults/{locale}/{desk}/{page?}', [UrlDefaultsController::class, 'severalDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-scoped-defaults/{team:slug}', [UrlDefaultsController::class, 'scopedDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-request-defaults/{account}/edit', [UrlDefaultsController::class, 'requestDefaults']);
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-quoted-defaults/{quoted}', [UrlDefaultsController::class, 'quotedDefaults']);

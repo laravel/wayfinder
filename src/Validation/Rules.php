@@ -117,6 +117,11 @@ class Rules
             return 'string';
         }
 
+        // Compared with a column, which holds one or the other.
+        if ($this->getRule('Exists', 'Unique')) {
+            return 'string | number';
+        }
+
         return 'unknown';
     }
 

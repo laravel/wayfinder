@@ -74,6 +74,15 @@ class RouteMethod
     }
 
     /**
+     * Whether the URL can end before this parameter. One with a default is
+     * always filled in, so leaving it out of a call says nothing about the rest.
+     */
+    public static function canBeLeftOff(RouteParameter $parameter): bool
+    {
+        return $parameter->optional && $parameter->default === null && ! $parameter->needsDefault;
+    }
+
+    /**
      * Whether a call can leave this parameter without the value its URL needs.
      */
     public static function isChecked(RouteParameter $parameter): bool
@@ -357,11 +366,12 @@ class RouteMethod
 
             $body[] = "{$this->argsParam} = applyUrlDefaults({$this->argsParam})";
 
-            if ($this->route->parameters()->where('optional')->isNotEmpty()) {
+            if ($this->route->parameters()->contains(self::canBeLeftOff(...))) {
                 $optionalParams = $this->route
                     ->parameters()
-                    ->where('optional')
+                    ->filter(self::canBeLeftOff(...))
                     ->pluck('name')
+                    ->values()
                     ->toJson();
 
                 $body[] = "validateParameters({$this->argsParam}, {$optionalParams})";
