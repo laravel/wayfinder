@@ -4,6 +4,7 @@ namespace Laravel\Wayfinder\Converters;
 
 use Laravel\Ranger\Components\InertiaSharedData as SharedDataComponent;
 use Laravel\Surveyor\Types\ArrayShapeType;
+use Laravel\Surveyor\Types\ArrayType;
 use Laravel\Surveyor\Types\Type;
 use Laravel\Wayfinder\Langs\TypeScript;
 use Laravel\Wayfinder\Langs\TypeScript\Imports;
@@ -20,35 +21,49 @@ class InertiaSharedData extends Converter
     }
 
     /**
+     * Any page may sit behind any of the app's Inertia middleware, so the one
+     * SharedData type covers them all: what only some of them share is optional.
+     *
      * @return array<Result>
      */
-    public function convert(SharedDataComponent $data): array
+    public function convert(SharedDataComponent ...$middleware): array
     {
-        $data = new SharedDataComponent(ResourceProps::wrap($data->data), $data->withAllErrors);
+        if ($middleware === []) {
+            return [];
+        }
+
+        $data = Type::collapseArrays(Type::either(...array_map(fn ($shared) => ResourceProps::wrap($shared->data), $middleware)));
 
         TypeScript::addFqnToNamespaced(
             'Inertia.SharedData',
             TypeScript::type(
                 'SharedData',
-                TypeScript::fromSurveyorType($data->data),
+                TypeScript::fromSurveyorType($data),
             )->export(),
         );
 
         $results = [];
 
-        if ($this->withModuleOverride && $moduleOverrideResult = $this->moduleOverrideResult($data)) {
-            $results[] = $moduleOverrideResult;
+        if ($this->withModuleOverride && $data instanceof ArrayType) {
+            $results[] = $this->moduleOverrideResult($data, array_unique(array_column($middleware, 'withAllErrors')));
         }
 
         return $results;
     }
 
-    protected function moduleOverrideResult(SharedDataComponent $data): ?Result
+    /**
+     * @param  array<bool>  $withAllErrors  Every value the middleware use.
+     */
+    protected function moduleOverrideResult(ArrayType $data, array $withAllErrors): Result
     {
-        $object = ['sharedPageProps' => $data->data->value];
+        $object = ['sharedPageProps' => $data->value];
 
-        if ($data->withAllErrors) {
-            $object['errorValueType'] = TypeScript::fromSurveyorType(new ArrayShapeType(Type::int(), Type::string()));
+        if (in_array(true, $withAllErrors, true)) {
+            $messages = new ArrayShapeType(Type::int(), Type::string());
+
+            $object['errorValueType'] = TypeScript::fromSurveyorType(
+                in_array(false, $withAllErrors, true) ? Type::either(Type::string(), $messages) : $messages,
+            );
         }
 
         $typeObject = TypeScript::objectToTypeObject($object, false);
