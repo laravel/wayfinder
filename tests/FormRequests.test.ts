@@ -28,16 +28,50 @@ describe("FormRequests", () => {
         >();
     });
 
-    test("upload rules become a File", () => {
-        type Request = App.Http.Controllers.PostController.Store.Request;
+    type Store = App.Http.Controllers.PostController.Store.Request;
 
-        expectTypeOf<Request["attachment"]>().toEqualTypeOf<File>();
-        expectTypeOf<Request["document"]>().toEqualTypeOf<File>();
-        expectTypeOf<Request["scan"]>().toEqualTypeOf<File>();
-        expectTypeOf<Request["archive"]>().toEqualTypeOf<File>();
-        expectTypeOf<Request["cover"]>().toEqualTypeOf<
-            File | null | undefined
+    test("wildcard rules type the array's elements", () => {
+        expectTypeOf<Store["tags"]>().toEqualTypeOf<string[] | null | undefined>();
+        expectTypeOf<Store["matrix"]>().toEqualTypeOf<number[][] | undefined>();
+    });
+
+    test("dotted rules nest into objects", () => {
+        expectTypeOf<Store["meta"]>().toEqualTypeOf<
+            { description?: string | null; keywords?: string[] | null } | null | undefined
         >();
+        expectTypeOf<Store["seo"]>().toEqualTypeOf<{ title: string; slug?: string | null }>();
+        expectTypeOf<Store["authors"]>().toEqualTypeOf<{ name: string; email?: string | null }[]>();
+    });
+
+    test("no dotted keys leak into the type", () => {
+        expectTypeOf<Store>().not.toHaveProperty("tags.*");
+        expectTypeOf<Store>().not.toHaveProperty("meta.description");
+    });
+
+    test("file rules become File", () => {
+        expectTypeOf<Store["cover"]>().toEqualTypeOf<File | null | undefined>();
+        expectTypeOf<Store["attachments"]>().toEqualTypeOf<File[] | undefined>();
+    });
+
+    test("enum rules use the enum's type, even beside a string rule", () => {
+        expectTypeOf<Store["state"]>().toEqualTypeOf<App.Enums.PostStatus>();
+        expectTypeOf<Store["priority"]>().toEqualTypeOf<App.Enums.Priority | null | undefined>();
+    });
+
+    test("an in rule with values that can't be resolved falls back to its other rules", () => {
+        expectTypeOf<Store["channel"]>().toEqualTypeOf<string>();
+    });
+
+    test("rules that don't pin a type stay unknown", () => {
+        expectTypeOf<Store["notes"]>().toBeUnknown();
+    });
+
+    test("upload rules become a File", () => {
+        expectTypeOf<Store["attachment"]>().toEqualTypeOf<File>();
+        expectTypeOf<Store["document"]>().toEqualTypeOf<File>();
+        expectTypeOf<Store["scan"]>().toEqualTypeOf<File>();
+        expectTypeOf<Store["archive"]>().toEqualTypeOf<File>();
+        expectTypeOf<Store["photos"]>().toEqualTypeOf<File[] | null | undefined>();
     });
 
     test("StorePostRequest generates typed fields", () => {

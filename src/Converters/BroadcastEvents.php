@@ -4,6 +4,7 @@ namespace Laravel\Wayfinder\Converters;
 
 use Illuminate\Support\Collection;
 use Laravel\Ranger\Components\BroadcastEvent;
+use Laravel\Surveyor\Types\ArrayType;
 use Laravel\Wayfinder\Langs\TypeScript;
 use Laravel\Wayfinder\Langs\TypeScript\Imports;
 use Laravel\Wayfinder\Langs\TypeScript\ObjectKeyValueBuilder;
@@ -31,7 +32,7 @@ class BroadcastEvents extends Converter
                 $event->name,
                 TypeScript::type(
                     str($event->name)->afterLast('\\'),
-                    TypeScript::objectToTypeObject($event->data->value, false),
+                    $this->payloadType($event),
                 )
                     ->referenceClass($event->className, $event->filePath())
                     ->export(),
@@ -40,41 +41,34 @@ class BroadcastEvents extends Converter
 
         $results[] = new Result('broadcast-events.ts', $this->fileContent($grouped));
 
-        if ($echoPackageContent = $this->echoFileContent($grouped)) {
+        if ($echoPackageContent = $this->echoFileContent($grouped, $namespacedEvents)) {
             $results[] = new Result('echo-broadcast-events.d.ts', $echoPackageContent);
         }
 
         return $results;
     }
 
-    protected function echoFileContent(Collection $grouped): ?string
+    protected function echoFileContent(Collection $grouped, Collection $namespacedEvents): ?string
     {
-        $echoPackage = Npm::findFirstInstalledPackage(['@laravel/echo-vue', '@laravel/echo-react']);
+        $echoPackage = Npm::findFirstInstalledPackage(['@laravel/echo-vue', '@laravel/echo-react', '@laravel/echo-svelte']);
 
         if (! $echoPackage) {
             return null;
         }
 
-        $eventPayloads = $grouped->map(
-            fn ($events) => (string) TypeScript::objectToTypeObject($events->first()->data->value, false),
-        );
-
-        $eventsInterface = $eventPayloads->map(
-            fn ($payload, $key) => (string) TypeScript::objectKeyValue(
+        $eventsInterface = $grouped->map(
+            fn ($events, $key) => (string) TypeScript::objectKeyValue(
                 $this->toEventName($key),
-                $payload,
+                $this->payloadType($events->first()),
             ),
         );
 
-        // Ignore JSON-quoted payload keys when discovering type references.
-        $unquotedPayloads = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $eventPayloads->implode(PHP_EOL));
-
-        preg_match_all('/(?<!\.)([A-Z][a-zA-Z0-9]*)(?=\.[A-Z])/', $unquotedPayloads, $matches);
+        $namespaceRoots = $this->referencedRoots($eventsInterface->implode(PHP_EOL));
 
         $content = [];
 
-        if (count($matches[0]) > 0) {
-            $content[] = (string) Imports::create()->add('./types', $matches[0]);
+        if ($namespaceRoots !== []) {
+            $content[] = (string) Imports::create()->add('./types', $namespaceRoots);
             $content[] = '';
         }
 
@@ -137,7 +131,33 @@ class BroadcastEvents extends Converter
         return $block;
     }
 
-    protected function toEventName(string $name)
+    protected function payloadType(BroadcastEvent $event): string
+    {
+        if (! $event->data instanceof ArrayType) {
+            return 'Record<string, unknown>';
+        }
+
+        return (string) TypeScript::objectToTypeObject($event->data->value, false);
+    }
+
+    /**
+     * The namespaces a payload refers to, which have to be imported from types.d.ts.
+     *
+     * @return list<string>
+     */
+    protected function referencedRoots(string $types): array
+    {
+        preg_match_all('/\x{27EA}wayfinder:([A-Za-z_][A-Za-z0-9_]*)\./u', $types, $matches);
+
+        return array_values(array_unique($matches[1]));
+    }
+
+    /**
+     * Echo prefixes its namespace and swaps dots for backslashes unless the
+     * name starts with a dot, so the escaped class name (or broadcastAs()
+     * name) is the only form that matches whatever namespace the client set.
+     */
+    protected function toEventName(string $name): string
     {
         return '.'.$name;
     }
