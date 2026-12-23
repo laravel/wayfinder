@@ -33,6 +33,7 @@ use Laravel\Wayfinder\Support\Path;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
+use RuntimeException;
 use SplFileInfo;
 use Symfony\Component\Finder\Finder;
 use Throwable;
@@ -397,7 +398,7 @@ class GenerateCommand extends Command
 
     protected function writeFiles(): void
     {
-        $this->files->ensureDirectoryExists($this->generatedDirectory);
+        $this->ensureDirectory($this->generatedDirectory);
 
         $writtenPaths = [];
 
@@ -410,7 +411,7 @@ class GenerateCommand extends Command
         $indexBody = $this->files->get($indexSource);
 
         if (! $this->files->exists($indexDest) || $this->files->get($indexDest) !== $indexBody) {
-            $this->files->put($indexDest, $indexBody);
+            $this->put($indexDest, $indexBody);
         }
 
         $writtenPaths[] = $indexDest;
@@ -426,7 +427,7 @@ class GenerateCommand extends Command
                 $progress?->label($result->name);
                 $path = join_paths($this->generatedDirectory, $result->name);
 
-                $this->files->ensureDirectoryExists(dirname($path));
+                $this->ensureDirectory(dirname($path));
                 $this->writeFile($path, $result->content());
                 $writtenPaths[] = $path;
 
@@ -562,7 +563,7 @@ class GenerateCommand extends Command
         $dotEnd = str($key)->afterLast('.')->toString();
 
         if ($key !== $dotBase) {
-            File::ensureDirectoryExists(dirname($path));
+            $this->ensureDirectory(dirname($path));
 
             $safeKey = collect(explode('.', $key))->map(fn ($k) => TypeScript::safeMethod($k, '_'))->implode('.');
             $safeDotEnd = TypeScript::safeMethod($dotEnd, '_');
@@ -668,7 +669,24 @@ class GenerateCommand extends Command
         $body = $comment.PHP_EOL.PHP_EOL.TypeScript::resolveClassReferences($content);
 
         if (! $this->files->exists($path) || $this->files->get($path) !== $body) {
-            $this->files->put($path, $body);
+            $this->put($path, $body);
+        }
+    }
+
+    // An app whose error handler swallows warnings gets false here, not an exception.
+    protected function put(string $path, string $body): void
+    {
+        if ($this->files->put($path, $body) === false) {
+            throw new RuntimeException("Unable to write file: {$path}");
+        }
+    }
+
+    protected function ensureDirectory(string $path): void
+    {
+        $this->files->ensureDirectoryExists($path);
+
+        if (! $this->files->isDirectory($path)) {
+            throw new RuntimeException("Unable to create directory: {$path}");
         }
     }
 }
