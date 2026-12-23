@@ -366,3 +366,27 @@ test('without a database everything but the columns still comes out', function (
         ->and($types)->toContain('export type PostStatus = "draft"')
         ->and(join_paths($this->tempPath, 'routes', 'posts', 'index.ts'))->toBeFile();
 });
+
+test('a file that cannot be written fails the command', function () {
+    $this->instance(Filesystem::class, new class extends Filesystem
+    {
+        public function put($path, $contents, $lock = false)
+        {
+            return false;
+        }
+    });
+
+    generate($this);
+})->throws(RuntimeException::class, 'Unable to write file:');
+
+test('a directory that cannot be created fails the command', function () {
+    $this->instance(Filesystem::class, new class extends Filesystem
+    {
+        public function makeDirectory($path, $mode = 0755, $recursive = false, $force = false)
+        {
+            return false;
+        }
+    });
+
+    generate($this);
+})->throws(RuntimeException::class, 'Unable to create directory:');
