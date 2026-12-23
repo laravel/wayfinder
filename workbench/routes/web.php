@@ -109,6 +109,7 @@ Route::match(['put', 'patch'], '/shared-uri/{name}', SharedUriController::class)
 
 Route::match(['QUERY'], '/search', [SearchController::class, 'index'])->name('search.index');
 Route::match(['GET', 'QUERY'], '/search/{type}', [SearchController::class, 'show'])->name('search.show');
+Route::match(['GET', 'LOCK'], '/lockers', fn () => '')->name('lockers.show');
 
 Route::get('/disallowed/delete', [DisallowedMethodNameController::class, 'delete']);
 Route::get('/disallowed/404', [DisallowedMethodNameController::class, '404'])->name('disallowed.404');
