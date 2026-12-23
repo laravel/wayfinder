@@ -10,7 +10,7 @@ metadata:
 
 Wayfinder reads the Laravel application and writes TypeScript for it. The PHP is the source of truth; the TypeScript is build output.
 
-Always verify against the docs. Wayfinder is pre-1.0 and its config keys, output paths and generated shapes change between releases. Before giving setup steps, config examples or exact syntax, call the Laravel Boost `search-docs` tool scoped to the installed `laravel/wayfinder` version, and read `config/wayfinder.php` in the project. Treat the rules below as durable patterns and `search-docs` as the source of truth for specifics.
+Always verify against the docs. Config keys, output paths and generated shapes differ between Wayfinder 0.1 and 1.0. Before giving setup steps, config examples or exact syntax, call the Laravel Boost `search-docs` tool scoped to the installed `laravel/wayfinder` version, and read `config/wayfinder.php` in the project. Treat the rules below as durable patterns and `search-docs` as the source of truth for specifics.
 
 ## Generated Files Are Output
 

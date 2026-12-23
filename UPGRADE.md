@@ -75,6 +75,7 @@ Then run your type check and your build.
 
 - The command exits with an error when part of it fails. It still writes the rest, and names what is missing. If your build ignored the exit code before, look at it now.
 - Models get their columns from the database. When it can't be reached, the command says so and leaves those types open.
+- If `APP_URL` has a port, routes with their own domain now include it, as Laravel's `route()` does: `//example.test:8001/...`.
 - Leaving out a required route parameter now throws an error instead of building a broken URL.
 - An enum without values uses its case names, the way Laravel sends them.
 - Commit your lock files: a minor release can make a type more precise, which can turn up new type errors.
@@ -114,6 +115,7 @@ Then run your type check. These are the changes most likely to show up:
 | A `VITE_` variable | `number` or `null` for some values | Always `string`, as Vite sends it |
 | A plain `array` | `unknown[]` | `unknown[] \| Record<string, unknown>` |
 | An array with string keys | `Record<string, T>` | `Record<string, T> \| []`, because PHP sends an empty one as `[]` |
+| A many-to-many relation | `tags?: Tag[]` | `tags?: (Tag & { pivot: { post_id: number, tag_id: number } })[]` |
 | An accessor outside `$appends` | Required | Optional |
 | A property that is only documented, such as `posts_count` | Required | Optional, unless the table can't be read |
 | A field with only an `exists` or `unique` rule | `string` | `string \| number` |
