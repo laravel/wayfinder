@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Registry;
 
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Container\Container;
 use Laravel\Surveyor\Analyzer\ModelAnalyzer;
@@ -57,6 +58,22 @@ class TypeScriptConverterTest extends TestCase
         $this->assertSame(
             '(Omit<'.TypeScript::classReference(Product::class).', "name" | "sku"> & { label: string })[]',
             preg_replace('/\s+/', ' ', $this->converter->convert($products)),
+        );
+    }
+
+    public function test_a_relation_loaded_with_some_columns_replaces_the_whole_one(): void
+    {
+        $analyzer = $this->createStub(ModelAnalyzer::class);
+        $analyzer->method('differences')->willReturnCallback(fn (Types\ClassType $model) => $model->resolved() === Product::class
+            ? ['missing' => ['category'], 'extra' => ['category' => (new Types\ClassType(Category::class))->withColumns(['id'])->nullable(), 'reviews_count' => Types\Type::int()]]
+            : ['missing' => ['name'], 'extra' => []]);
+        Container::getInstance()->instance(ModelAnalyzer::class, $analyzer);
+
+        $product = (new Types\ClassType(Product::class))->withAssigned('category', new Types\ClassType(Category::class));
+
+        $this->assertSame(
+            'Omit<'.TypeScript::classReference(Product::class).', "category"> & { category: Omit<'.TypeScript::classReference(Category::class).', "name"> | null, reviews_count: number }',
+            preg_replace('/\s+/', ' ', $this->converter->convert($product)),
         );
     }
 

@@ -119,6 +119,9 @@ Then run your type check. These are the changes most likely to show up:
 | An array with string keys | `Record<string, T>` | `Record<string, T> \| []`, because PHP sends an empty one as `[]` |
 | A many-to-many relation | `tags?: Tag[]` | `tags?: (Tag & { pivot: { post_id: number, tag_id: number } })[]` |
 | A model queried with some columns, such as `->get(['id', 'name'])` | `Product[]` | `Omit<Product, "sku" \| "price">[]`, without the columns left out |
+| A relation loaded with some columns, such as `with('owner:id,name')` | The whole model, or missing | `Omit<Product, "owner"> & { owner: Omit<User, "email"> }`, and no longer optional |
+| `withCount('reviews')`, `withExists()` and the like | Missing | `Product & { reviews_count: number }` |
+| A prop that is `Inertia::optional()` in one branch only | Required | Optional |
 | An attribute assigned to a model, such as `$product->is_new = true` | Missing | `Product & { is_new: boolean }` |
 | An accessor outside `$appends` | Required | Optional |
 | A property that is only documented, such as `posts_count` | Required | Optional, unless the table can't be read |
