@@ -28,6 +28,16 @@ describe("InertiaData", () => {
         expect(content).toContain("recentActivity?: unknown[]");
     });
 
+    test("a page prop replaces the shared prop of the same name", () => {
+        const content = readFileSync(typesPath, "utf-8");
+        expect(content).toContain(
+            'export type ReplacesShared = Omit<Inertia.SharedData, "flash"> & { flash: string }'
+        );
+        expect(content).toContain(
+            "export type Dashboard = Inertia.SharedData & {"
+        );
+    });
+
     test.skip("InertiaController action types directory exists", () => {
         const inertiaTypesPath = join(
             __dirname,

@@ -38,6 +38,11 @@ class InertiaData extends Converter
             return $sharedData;
         }
 
+        if ($replaced = InertiaSharedData::replacedBy($response->data)) {
+            // Both at once would ask for a value that fits the shared type and the page's own.
+            $sharedData = "Omit<{$sharedData}, ".implode(' | ', array_map(TypeScript::quote(...), $replaced)).'>';
+        }
+
         return $sharedData.' & '.TypeScript::objectToTypeObject(array_map(ResourceProps::wrap(...), $response->data), false);
     }
 }

@@ -52,6 +52,13 @@ class InertiaController
         ]);
     }
 
+    public function replacesShared(): Response
+    {
+        return Inertia::render('ReplacesShared', [
+            'flash' => 'Saved',
+        ]);
+    }
+
     public function unsafe(): Response
     {
         return Inertia::render('settings/two-factor', [
