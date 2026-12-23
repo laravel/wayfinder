@@ -90,7 +90,7 @@ If you installed `laravel/wayfinder:dev-next`, your files, imports and Vite plug
 composer require laravel/wayfinder:^1.0 --with-all-dependencies
 ```
 
-If your `composer.json` also lists `laravel/ranger` or `laravel/surveyor`, remove them or allow `^0.6.2` and `^0.4.2`.
+If your `composer.json` also lists `laravel/ranger` or `laravel/surveyor`, remove them or allow `^0.6.3` and `^0.4.3`.
 
 ### 2. Update the config file
 
