@@ -14,6 +14,16 @@ class UrlDefaultsController
         //
     }
 
+    public function scopedDefaults()
+    {
+        //
+    }
+
+    public function requestDefaults()
+    {
+        //
+    }
+
     public function quotedDefaults()
     {
         //

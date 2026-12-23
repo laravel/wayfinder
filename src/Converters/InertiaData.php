@@ -27,7 +27,7 @@ class InertiaData extends Converter
 
         RouteTypes::reference(TypeScript::addFqnToNamespaced($fqn, TypeScript::type($name, $type)->export()), $route);
 
-        return ($route->hasController()) ? $fqn : null;
+        return $fqn;
     }
 
     protected function getType(InertiaResponse $response): string

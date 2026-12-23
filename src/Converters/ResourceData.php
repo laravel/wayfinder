@@ -11,10 +11,6 @@ class ResourceData extends Converter
 {
     public function convert(ResourceResponse $response, Route $route): ?string
     {
-        if (! $route->hasController()) {
-            return null;
-        }
-
         $dataType = $this->dataType($response->data);
 
         if ($response->isCollection) {

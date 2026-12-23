@@ -56,6 +56,13 @@ describe("BroadcastEvents", () => {
         );
     });
 
+    test("an event with a broadcastAs name still has a payload type", () => {
+        expectTypeOf<App.Events.ServerProvisioned>().toEqualTypeOf<{
+            serverId: number;
+            ip: string;
+        }>();
+    });
+
     test("abstract base events are left out", () => {
         expect(BroadcastEvents.App.Events).not.toHaveProperty("BaseServerEvent");
     });

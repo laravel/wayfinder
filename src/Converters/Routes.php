@@ -30,6 +30,9 @@ class Routes extends Converter
 
     protected array $content = [];
 
+    /** @var array<string, true> */
+    protected array $withResponseType = [];
+
     protected bool $generateRoutes = true;
 
     protected bool $generateActions = true;
@@ -56,6 +59,8 @@ class Routes extends Converter
     {
         $results = [];
 
+        $this->convertTypes($routes);
+
         if ($this->generateActions) {
             $controllers = $routes->filter(fn (Route $route) => $route->hasController())
                 ->groupBy(fn (Route $route) => $route->dotNamespace());
@@ -66,38 +71,6 @@ class Routes extends Converter
         if ($this->generateRoutes) {
             $this->writeNamedRoutesFile($routes);
         }
-
-        $routes->filter(fn (Route $route) => RouteTypes::namespace($route) !== null)
-            ->unique(fn (Route $route) => RouteTypes::namespace($route))
-            ->each(function (Route $route) {
-                $responseTypes = [];
-
-                foreach ($route->possibleResponses() as $response) {
-                    $responseTypes[] = match (true) {
-                        $response instanceof InertiaResponse => $this->inertiaDataConverter->convert($response, $route),
-                        $response instanceof JsonResponse => $this->jsonDataConverter->convert($response, $route),
-                        $response instanceof ResourceResponse => $this->resourceDataConverter->convert($response, $route),
-                        $response instanceof JsonApiResponse => $this->jsonApiDataConverter->convert($response, $route),
-                        default => null,
-                    };
-                }
-
-                $responseTypes = array_filter($responseTypes);
-
-                if (count($responseTypes) > 0) {
-                    RouteTypes::reference(
-                        TypeScript::addFqnToNamespaced(
-                            RouteTypes::namespace($route).'\\Response',
-                            TypeScript::type('Response', implode(' | ', $responseTypes))->export(),
-                        ),
-                        $route,
-                    );
-                }
-
-                $this->formRequestConverter->add($route->requestValidator(), $route);
-            });
-
-        $this->formRequestConverter->convert();
 
         foreach ($this->content as $path => $content) {
             $resultImports = Imports::create();
@@ -172,6 +145,75 @@ class Routes extends Converter
         }
 
         return $results;
+    }
+
+    /**
+     * Route functions point at these types, so they have to be known first.
+     *
+     * @param  Collection<Route>  $routes
+     */
+    protected function convertTypes(Collection $routes): void
+    {
+        $routes->filter(fn (Route $route) => RouteTypes::namespace($route) !== null)
+            ->unique(fn (Route $route) => RouteTypes::namespace($route))
+            ->each(function (Route $route) {
+                $responseTypes = [];
+
+                foreach ($route->possibleResponses() as $response) {
+                    $responseTypes[] = match (true) {
+                        $response instanceof InertiaResponse => $this->inertiaDataConverter->convert($response, $route),
+                        $response instanceof JsonResponse => $this->jsonDataConverter->convert($response, $route),
+                        $response instanceof ResourceResponse => $this->resourceDataConverter->convert($response, $route),
+                        $response instanceof JsonApiResponse => $this->jsonApiDataConverter->convert($response, $route),
+                        default => null,
+                    };
+                }
+
+                $responseTypes = array_filter($responseTypes);
+
+                if (count($responseTypes) > 0) {
+                    $this->withResponseType[RouteTypes::namespace($route)] = true;
+
+                    RouteTypes::reference(
+                        TypeScript::addFqnToNamespaced(
+                            RouteTypes::namespace($route).'\\Response',
+                            TypeScript::type('Response', implode(' | ', $responseTypes))->export(),
+                        ),
+                        $route,
+                    );
+                }
+
+                $this->formRequestConverter->add($route->requestValidator(), $route);
+            });
+
+        $this->formRequestConverter->convert();
+    }
+
+    protected function typeScriptNamespace(string $namespace): string
+    {
+        return collect(explode('\\', ltrim($namespace, '\\')))
+            ->map(fn (string $segment) => TypeScript::safeMethod($segment, '_'))
+            ->implode('.');
+    }
+
+    /**
+     * @return array{requestType: string, responseType: string}
+     */
+    protected function typesFor(Route $route, string $path): array
+    {
+        $namespace = RouteTypes::namespace($route);
+
+        if ($namespace === null) {
+            return ['requestType' => 'unknown', 'responseType' => 'unknown'];
+        }
+
+        // An inline import can't clash with a name the file declares itself.
+        $types = sprintf('import("%s").%s', Import::relativePathFromFile($path, 'types'), $this->typeScriptNamespace($namespace));
+
+        return [
+            'requestType' => $types.'.Request',
+            'responseType' => isset($this->withResponseType[$namespace]) ? $types.'.Response' : 'unknown',
+        ];
     }
 
     public function withForm(bool $withForm): void
@@ -287,7 +329,7 @@ class Routes extends Converter
 
     protected function writeControllerMethodExport(Route $route, string $path): RouteMethod
     {
-        $method = new RouteMethod($route, $this->generateFormVariants(), $this->withInertiaComponent);
+        $method = new RouteMethod($route, $this->generateFormVariants(), $this->withInertiaComponent, ...$this->typesFor($route, $path));
 
         $this->appendContent($path, $method->controllerMethod());
 
@@ -296,7 +338,7 @@ class Routes extends Converter
 
     protected function writeNamedMethodExport(Route $route, string $path): RouteMethod
     {
-        $method = new RouteMethod($route, $this->generateFormVariants(), $this->withInertiaComponent, true);
+        $method = new RouteMethod($route, $this->generateFormVariants(), $this->withInertiaComponent, true, ...$this->typesFor($route, $path));
 
         $this->appendContent($path, $method->controllerMethod());
 
@@ -314,11 +356,15 @@ class Routes extends Converter
 
     protected function writeMultiRouteControllerMethodExport(Collection $routes, string $path): RouteMethod
     {
+        $types = $this->typesFor($routes->first(), $path);
+
         $method = new RouteMethod(
             route: $routes->first(),
             withForm: $this->generateFormVariants(),
             withInertiaComponent: $this->withInertiaComponent,
             relatedRoutes: $routes->all(),
+            requestType: $types['requestType'],
+            responseType: $types['responseType'],
         );
 
         $this->appendContent($path, $method->controllerMethod());
@@ -332,6 +378,7 @@ class Routes extends Converter
 
         $this->imports[$path] ??= new Imports;
 
+        $this->imports[$path]->add($pathKey, 'applyUrlBase');
         $this->imports[$path]->add($pathKey, 'queryParams');
         $this->imports[$path]->addType($pathKey, 'RouteQueryOptions');
         $this->imports[$path]->addType($pathKey, 'RouteDefinition');
@@ -352,7 +399,7 @@ class Routes extends Converter
             $this->imports[$path]->add($pathKey, 'applyUrlDefaults');
         }
 
-        if ($routes->first(fn (Route $route) => $route->parameters()->first(fn (RouteParameter $parameter) => RouteMethod::hasNullableKey($parameter)))) {
+        if ($routes->first(fn (Route $route) => $route->parameters()->first(fn (RouteParameter $parameter) => RouteMethod::isChecked($parameter)))) {
             $this->imports[$path]->add($pathKey, 'requireParameter');
         }
     }

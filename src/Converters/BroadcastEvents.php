@@ -24,14 +24,13 @@ class BroadcastEvents extends Converter
 
         $results = [];
 
-        $namespacedEvents = $events->filter(fn ($event) => str_contains($event->name, '\\'));
         $grouped = $events->groupBy(fn (BroadcastEvent $event) => $event->name);
 
-        $namespacedEvents->each(
+        $events->each(
             fn (BroadcastEvent $event) => TypeScript::addFqnToNamespaced(
-                $event->name,
+                $event->className,
                 TypeScript::type(
-                    str($event->name)->afterLast('\\'),
+                    str($event->className)->afterLast('\\'),
                     $this->payloadType($event),
                 )
                     ->referenceClass($event->className, $event->filePath())
@@ -41,14 +40,14 @@ class BroadcastEvents extends Converter
 
         $results[] = new Result('broadcast-events.ts', $this->fileContent($grouped));
 
-        if ($echoPackageContent = $this->echoFileContent($grouped, $namespacedEvents)) {
+        if ($echoPackageContent = $this->echoFileContent($grouped)) {
             $results[] = new Result('echo-broadcast-events.d.ts', $echoPackageContent);
         }
 
         return $results;
     }
 
-    protected function echoFileContent(Collection $grouped, Collection $namespacedEvents): ?string
+    protected function echoFileContent(Collection $grouped): ?string
     {
         $echoPackage = Npm::findFirstInstalledPackage(['@laravel/echo-vue', '@laravel/echo-react', '@laravel/echo-svelte']);
 

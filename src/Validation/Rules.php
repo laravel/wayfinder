@@ -32,6 +32,15 @@ class Rules
         return $this->getRule('Required') !== null;
     }
 
+    /**
+     * A field that is required whenever its own parent is there can't be
+     * missing from that parent.
+     */
+    public function isRequiredWith(string $field): bool
+    {
+        return in_array($field, $this->getRule('RequiredWith')?->getParams() ?? [], true);
+    }
+
     public function isNullable(): bool
     {
         return $this->getRule('Nullable') !== null;
