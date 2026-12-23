@@ -45,7 +45,7 @@ class TypeScriptConverter extends AbstractConverter
         // Inertia/array contexts call ->toArray() directly without the JSON wrap,
         // so emit just the data shape.
         $shape = $result->data instanceof Types\ArrayType
-            ? TypeScript::objectToTypeObject($result->data->value, false)
+            ? TypeScript::objectToTypeObject($result->data->value, false, open: $result->data->hasUnknownKeys())
             : $this->convert($result->data);
 
         $shape = (string) $shape;
@@ -77,7 +77,10 @@ class TypeScriptConverter extends AbstractConverter
             return $this->listOf(TypeScript::union(array_map($this->convert(...), $value))).$nullSuffix;
         }
 
-        return TypeScript::objectToRecord($value, false).$nullSuffix;
+        $object = TypeScript::objectToRecord($value, false, open: $result->hasUnknownKeys());
+
+        // An array with none of its keys reaches JSON as [], which "object &" lets through.
+        return ($result->mayBeEmpty() ? "object & {$object}" : $object).$nullSuffix;
     }
 
     protected function convertArrayShapeResult(Types\ArrayShapeType $result): string
@@ -91,10 +94,12 @@ class TypeScriptConverter extends AbstractConverter
 
         return match (true) {
             $keyType === 'number' => $this->listOf($valueType),
-            $keyType === 'unknown' => "Record<string, {$valueType}>",
             // A list to JSON when its keys run from zero, and an object otherwise.
             $key instanceof Types\UnionType && in_array('number', explode(' | ', $keyType), true) => $this->listOf($valueType)." | Record<string, {$valueType}>",
-            default => "Record<{$keyType}, {$valueType}>",
+            // PHP can't tell an empty keyed array from an empty list, so JSON gets [].
+            in_array($keyType, ['string', 'unknown'], true) => "Record<string, {$valueType}> | []",
+            // Naming the keys an array may have doesn't promise that it has them all.
+            default => "Partial<Record<{$keyType}, {$valueType}>> | []",
         };
     }
 
