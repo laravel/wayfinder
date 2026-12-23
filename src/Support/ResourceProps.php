@@ -5,6 +5,7 @@ namespace Laravel\Wayfinder\Support;
 use Laravel\Surveyor\Support\Iterables;
 use Laravel\Surveyor\Types\ArrayShapeType;
 use Laravel\Surveyor\Types\ArrayType;
+use Laravel\Surveyor\Types\CallableType;
 use Laravel\Surveyor\Types\Contracts\Type;
 use Laravel\Surveyor\Types\Entities\InertiaProp;
 use Laravel\Surveyor\Types\Entities\ResourceResponse;
@@ -27,6 +28,7 @@ class ResourceProps
         $wrapped = match (true) {
             $type instanceof ResourceResponse => self::response($type),
             $type instanceof InertiaProp => new InertiaProp($type->value, self::wrap($type->data)),
+            $type instanceof CallableType => new CallableType($type->parameters, self::wrap($type->returnType)),
             $type instanceof UnionType => SurveyorType::either(...array_map(self::wrap(...), $type->types)),
             $type instanceof ArrayShapeType => SurveyorType::arrayShape($type->keyType, self::wrap($type->valueType)),
             $type instanceof ArrayType && $type->value !== [] => (new ArrayType(array_map(self::wrap(...), $type->value)))->withUnknownKeys($type->hasUnknownKeys()),
