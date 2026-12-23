@@ -21,3 +21,7 @@ Broadcast::channel('public-announcements', function ($user) {
 Broadcast::channel('quirky.`tick`-$dollar.{roomId}', function ($user, $roomId) {
     return true;
 });
+
+Broadcast::channel('imports.{import}', function ($user, $import) {
+    return true;
+});

@@ -137,7 +137,7 @@ class BroadcastChannels extends Converter
 
     protected function toTypeScriptParams(array $params): string
     {
-        return collect($params)->map(fn ($p) => "{$p}: string | number")->implode(', ');
+        return collect($params)->map(fn ($p) => $this->paramName($p).': string | number')->implode(', ');
     }
 
     protected function channelType(string $name): string
@@ -153,6 +153,15 @@ class BroadcastChannels extends Converter
 
     protected function convertTemplateString(string $templateString): string
     {
-        return str_replace('{', '${', TypeScript::escapeTemplateLiteral($templateString));
+        return preg_replace_callback(
+            self::PARAM_PATTERN,
+            fn ($match) => '${'.$this->paramName($match[1]).'}',
+            TypeScript::escapeTemplateLiteral($templateString),
+        );
+    }
+
+    protected function paramName(string $param): string
+    {
+        return TypeScript::safeMethod($param, 'Param');
     }
 }

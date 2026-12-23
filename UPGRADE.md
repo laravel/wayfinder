@@ -33,6 +33,8 @@ If you committed any of these folders, ignore `resources/js/wayfinder` in `.giti
 | `@/routes/posts`      | `@/wayfinder/routes/posts`     |
 | `@/wayfinder`         | No change                      |
 
+A method named after a reserved word, such as `delete` or `export`, now has one name on its controller's default export instead of two: change `PostController.deleteMethod` to `PostController.delete`. Importing `deleteMethod` by name still works.
+
 If you passed `--path` before, the command now writes straight into that folder, without an `actions` or `wayfinder` folder inside it.
 
 ### 4. Update the Vite plugin

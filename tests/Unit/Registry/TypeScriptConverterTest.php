@@ -28,6 +28,24 @@ class TypeScriptConverterTest extends TestCase
         $this->assertSame('{ number: number, string: string }', preg_replace('/\s+/', ' ', $this->converter->convert($array)));
     }
 
+    public function test_a_nullable_union_keeps_its_null_when_a_member_has_one_inside(): void
+    {
+        $berth = Types\Type::array(['flag' => new Types\UnionType([Types\Type::string(), Types\Type::null(), Types\Type::int()])]);
+        $union = (new Types\UnionType([$berth, Types\Type::int()]))->nullable();
+
+        $this->assertSame('{ flag: string | null | number } | number | null', preg_replace('/\s+/', ' ', $this->converter->convert($union)));
+    }
+
+    public function test_a_union_inside_an_intersection_is_wrapped(): void
+    {
+        $type = new Types\IntersectionType([
+            new Types\UnionType([Types\Type::array(['a' => Types\Type::string()]), Types\Type::array(['b' => Types\Type::int()])]),
+            Types\Type::array(['c' => (new Types\StringType)->nullable()]),
+        ]);
+
+        $this->assertSame('({ a: string } | { b: number }) & { c: string | null }', preg_replace('/\s+/', ' ', $this->converter->convert($type)));
+    }
+
     public function test_a_model_loaded_with_some_columns_leaves_out_the_rest(): void
     {
         $analyzer = $this->createStub(ModelAnalyzer::class);
