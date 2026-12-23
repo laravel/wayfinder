@@ -52,4 +52,32 @@ class TypeScriptConverterTest extends TestCase
 
         $this->assertSame('unknown[]', $result);
     }
+
+    public function test_a_declared_array_may_be_a_list_or_an_object(): void
+    {
+        $this->assertSame('unknown[] | Record<string, unknown>', $this->converter->convert(Types\Type::from('array')));
+    }
+
+    public function test_an_array_with_either_kind_of_key_may_be_a_list_or_an_object(): void
+    {
+        $array = Types\Type::arrayShape(Types\Type::union(Types\Type::int(), Types\Type::string()), Types\Type::bool());
+
+        $this->assertSame('boolean[] | Record<string, boolean>', $this->converter->convert($array));
+    }
+
+    public function test_a_list_of_nullable_values_keeps_null_inside_the_list(): void
+    {
+        $array = Types\Type::arrayShape(Types\Type::int(), Types\Type::string()->nullable());
+
+        $this->assertSame('(string | null)[]', $this->converter->convert($array));
+    }
+
+    public function test_nullable_arrays_and_unions_keep_null(): void
+    {
+        $array = Types\Type::arrayShape(Types\Type::string(), Types\Type::int())->nullable();
+        $union = Types\Type::union(Types\Type::int(), Types\Type::string())->nullable();
+
+        $this->assertSame('Record<string, number> | null', $this->converter->convert($array));
+        $this->assertSame('number | string | null', $this->converter->convert($union));
+    }
 }
