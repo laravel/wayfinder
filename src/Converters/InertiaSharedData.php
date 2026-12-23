@@ -8,6 +8,7 @@ use Laravel\Surveyor\Types\Type;
 use Laravel\Wayfinder\Langs\TypeScript;
 use Laravel\Wayfinder\Langs\TypeScript\Imports;
 use Laravel\Wayfinder\Results\Result;
+use Laravel\Wayfinder\Support\ResourceProps;
 
 class InertiaSharedData extends Converter
 {
@@ -23,6 +24,8 @@ class InertiaSharedData extends Converter
      */
     public function convert(SharedDataComponent $data): array
     {
+        $data = new SharedDataComponent(ResourceProps::wrap($data->data), $data->withAllErrors);
+
         TypeScript::addFqnToNamespaced(
             'Inertia.SharedData',
             TypeScript::type(
