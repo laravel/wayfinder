@@ -50,7 +50,7 @@ class TypeScriptConverter extends AbstractConverter
 
         $shape = (string) $shape;
 
-        return $result->isCollection ? "{$shape}[]" : $shape;
+        return $this->decorate($result->isCollection ? $this->listOf($shape) : $shape, $result);
     }
 
     protected function convertCallableResult(Types\CallableType $result): string
@@ -70,16 +70,11 @@ class TypeScriptConverter extends AbstractConverter
 
         if (array_is_list($value)) {
             if (empty($value)) {
-                return 'unknown[]'.$nullSuffix;
+                // PHP calls lists and keyed arrays alike an array, but JSON tells them apart.
+                return ($result->isUndescribed() ? 'unknown[] | Record<string, unknown>' : 'unknown[]').$nullSuffix;
             }
 
-            $types = TypeScript::union(array_map($this->convert(...), $value));
-
-            if (str_contains($types, '|')) {
-                return '('.$types.')[]'.$nullSuffix;
-            }
-
-            return $types.'[]'.$nullSuffix;
+            return $this->listOf(TypeScript::union(array_map($this->convert(...), $value))).$nullSuffix;
         }
 
         return TypeScript::objectToRecord($value, false).$nullSuffix;
@@ -87,18 +82,25 @@ class TypeScriptConverter extends AbstractConverter
 
     protected function convertArrayShapeResult(Types\ArrayShapeType $result): string
     {
-        $keyType = $this->convert($result->keyType);
-        $valueType = $this->convert($result->valueType);
+        return $this->decorate($this->keyedBy($result->keyType, $this->convert($result->valueType)), $result);
+    }
 
-        if ($keyType === 'number') {
-            return "{$valueType}[]";
-        }
+    protected function keyedBy(Type $key, string $valueType): string
+    {
+        $keyType = $this->convert($key);
 
-        if ($keyType === 'unknown') {
-            $keyType = 'string';
-        }
+        return match (true) {
+            $keyType === 'number' => $this->listOf($valueType),
+            $keyType === 'unknown' => "Record<string, {$valueType}>",
+            // A list to JSON when its keys run from zero, and an object otherwise.
+            $key instanceof Types\UnionType && in_array('number', explode(' | ', $keyType), true) => $this->listOf($valueType)." | Record<string, {$valueType}>",
+            default => "Record<{$keyType}, {$valueType}>",
+        };
+    }
 
-        return "Record<{$keyType}, {$valueType}>";
+    protected function listOf(string $type): string
+    {
+        return str_contains($type, '|') || str_contains($type, '&') ? "({$type})[]" : "{$type}[]";
     }
 
     protected function convertBoolResult(Types\BoolType $result): string
@@ -148,9 +150,9 @@ class TypeScriptConverter extends AbstractConverter
         $genericTypes = array_values($result->genericTypes());
 
         return match (count($genericTypes)) {
-            0 => 'unknown[]',
-            1 => $this->convert($genericTypes[0]).'[]',
-            default => $this->convert($genericTypes[1]).'[]',
+            0 => 'unknown[] | Record<string, unknown>',
+            1 => $this->listOf($this->convert($genericTypes[0])),
+            default => $this->keyedBy($genericTypes[0], $this->convert($genericTypes[1])),
         };
     }
 
@@ -170,7 +172,9 @@ class TypeScriptConverter extends AbstractConverter
 
     protected function convertUnionResult(Types\UnionType $result): string
     {
-        return $this->convertUnionOrIntersection($result->types, '|');
+        $union = $this->convertUnionOrIntersection($result->types, '|');
+
+        return $union === 'unknown' || in_array('null', explode(' | ', $union), true) ? $union : $this->decorate($union, $result);
     }
 
     protected function convertIntersectionResult(Types\IntersectionType $result): string
