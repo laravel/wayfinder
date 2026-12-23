@@ -1,5 +1,8 @@
 # Upgrade Guide
 
+- [Upgrading To 1.0 From 0.1](#upgrading-to-10-from-01)
+- [Upgrading To 1.0 From `next`](#upgrading-to-10-from-next)
+
 ## Upgrading To 1.0 From 0.1
 
 Wayfinder 1.0 writes everything into one folder, `resources/js/wayfinder`, and types much more than routes: form requests, models, enums, Inertia pages, broadcast events and environment variables. The functions you call stay the same. What changes is where you import them from.
@@ -75,3 +78,51 @@ Then run your type check and your build.
 - Leaving out a required route parameter now throws an error instead of building a broken URL.
 - An enum without values uses its case names, the way Laravel sends them.
 - Commit your lock files: a minor release can make a type more precise, which can turn up new type errors.
+
+## Upgrading To 1.0 From `next`
+
+If you installed `laravel/wayfinder:dev-next`, your files, imports and Vite plugin stay as they are. Some generated types change, mostly because they now match what Laravel really sends.
+
+### 1. Update the package
+
+```bash
+composer require laravel/wayfinder:^1.0 --with-all-dependencies
+```
+
+If your `composer.json` also lists `laravel/ranger` or `laravel/surveyor`, remove them or allow `^0.6.0` and `^0.4.0`.
+
+### 2. Update the config file
+
+If you published `config/wayfinder.php`, remove the `format` section. Wayfinder no longer runs Biome, so run your own formatter if you want one.
+
+There is one new option, `generate.inertia.config`. Set it to `false` if your app declares `sharedPageProps` itself and you want to keep that. It's `true` when it's missing.
+
+### 3. Generate and check
+
+```bash
+php artisan wayfinder:generate --fresh
+```
+
+Then run your type check. These are the changes most likely to show up:
+
+| What | Before | Now |
+| --- | --- | --- |
+| A resource in Inertia props | `users: { id: number }[]` | `users: { data: { id: number }[] }`, as Inertia sends it. Resources with wrapping turned off stay the same. |
+| An enum without values | `0 \| 1` | `"Draft" \| "Published"`, in the constants too |
+| Dotted validation rules | `"tags.*"?: string` | `tags?: string[]` |
+| A `VITE_` variable | `number` or `null` for some values | Always `string`, as Vite sends it |
+| A plain `array` | `unknown[]` | `unknown[] \| Record<string, unknown>` |
+| An array with string keys | `Record<string, T>` | `Record<string, T> \| []`, because PHP sends an empty one as `[]` |
+| An accessor outside `$appends` | Required | Optional |
+| A property that is only documented, such as `posts_count` | Required | Optional, unless the table can't be read |
+| A field with only an `exists` or `unique` rule | `string` | `string \| number` |
+| A model whose table can't be read | Only the known keys | The known keys, and any other as `unknown` |
+
+If code of yours works around one of these, such as a cast, you can remove it.
+
+### Good to know
+
+- The command now exits with an error when part of it fails. It still writes the rest, and names what is missing.
+- A route parameter bound to an enum only accepts that enum's values.
+- When a URL default depends on the request, set it with `setUrlDefaults()`. Building the URL without it now throws an error.
+- An abstract broadcast event no longer gets a type, because Laravel never sends one.

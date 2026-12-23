@@ -39,7 +39,7 @@ After installation, you may publish the configuration file:
 php artisan vendor:publish --tag=wayfinder-config
 ```
 
-Coming from 0.1? Follow the [upgrade guide](./UPGRADE.md).
+Coming from 0.1 or `dev-next`? Follow the [upgrade guide](./UPGRADE.md).
 
 ## What Stays Stable
 
