@@ -11,12 +11,8 @@ class JsonData extends Converter
 {
     public function convert(JsonResponse $response, Route $route): ?string
     {
-        if ($route->hasController()) {
-            return $response->data instanceof Type
-                ? TypeScript::fromSurveyorType($response->data)
-                : TypeScript::objectToRecord($response->data, false);
-        }
-
-        return null;
+        return $response->data instanceof Type
+            ? TypeScript::fromSurveyorType($response->data)
+            : TypeScript::objectToRecord($response->data, false);
     }
 }

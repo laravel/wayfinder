@@ -43,6 +43,13 @@ describe("FormRequests", () => {
         expectTypeOf<Store["authors"]>().toEqualTypeOf<{ name: string; email?: string | null }[]>();
     });
 
+    test("a field required with its own parent is never missing from it", () => {
+        expectTypeOf<Store["crop"]>().toEqualTypeOf<
+            { width: number; label?: string } | null | undefined
+        >();
+        expectTypeOf<Store["links"]>().toEqualTypeOf<{ url: string }[] | null | undefined>();
+    });
+
     test("no dotted keys leak into the type", () => {
         expectTypeOf<Store>().not.toHaveProperty("tags.*");
         expectTypeOf<Store>().not.toHaveProperty("meta.description");

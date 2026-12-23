@@ -10,6 +10,8 @@ class UrlDefaultsMiddleware
     {
         URL::defaults([
             'locale' => 'en',
+            'team:slug' => 'acme',
+            'account' => $request->route('account'),
             'quoted' => 'say "hi" now',
         ]);
 

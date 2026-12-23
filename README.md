@@ -142,6 +142,33 @@ PostController.index({ query: { active: [true, false] } });
 PostController.index({ mergeQuery: { page: 3 } });
 ```
 
+### URL Defaults
+
+A parameter with a default from `URL::defaults()` is optional. Wayfinder builds a literal default into the generated code. When the default depends on the request, tell the browser what it is:
+
+```typescript
+import { setUrlDefaults } from "@/wayfinder";
+
+setUrlDefaults({ team: currentTeam.slug });
+```
+
+Building the URL without that value throws an error.
+
+### Absolute URLs
+
+URLs are relative to the current domain. Set a base to put an origin or a path in front of all of them:
+
+```typescript
+import { setUrlBase } from "@/wayfinder";
+
+setUrlBase("https://example.com");
+
+PostController.index.url();
+// 'https://example.com/posts'
+```
+
+You can also pass a function. Routes with a domain of their own keep it.
+
 ### HTTP Method Variants
 
 Routes are generated with method-specific variants:
@@ -299,6 +326,21 @@ import { App } from "@/wayfinder/types";
 const form = useForm<App.Http.Controllers.PostController.Store.Request>();
 ```
 
+### Types From a Route
+
+`RequestOf` and `ResponseOf` read a route's types from its function, so you don't have to spell out the namespace:
+
+```typescript
+import type { RequestOf, ResponseOf } from "@/wayfinder";
+import { store } from "@/wayfinder/App/Http/Controllers/PostController";
+
+const form = useForm<RequestOf<typeof store>>();
+
+type Created = ResponseOf<typeof store>;
+```
+
+For an Inertia route, `ResponseOf` is the page's props. When Wayfinder can't tell what a route answers with, it is `unknown`.
+
 ## Eloquent Models
 
 Wayfinder generates TypeScript interfaces for your Eloquent models, including their attributes and relationships.
@@ -396,6 +438,8 @@ function setStatus(status: App.Enums.PostStatus) {
 ```
 
 A case can be left out of the generated enum, either always or only for some builds — see [Leaving Things Out](#leaving-things-out).
+
+The cases of an enum without values use their names, which is what Laravel sends in JSON.
 
 ### Enum Methods
 

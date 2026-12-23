@@ -11,10 +11,6 @@ class JsonApiData extends Converter
 {
     public function convert(JsonApiResponse $response, Route $route): ?string
     {
-        if (! $route->hasController()) {
-            return null;
-        }
-
         $resourceObject = TypeScript::typeObject();
         $resourceObject->key('id')->value('string');
         $resourceObject->key('type')->value('string');

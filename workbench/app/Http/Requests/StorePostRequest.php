@@ -52,6 +52,11 @@ class StorePostRequest extends FormRequest
             'archive' => ['required', 'extensions:zip'],
             'photos' => ['nullable', 'array'],
             'photos.*' => ['image'],
+            'crop' => ['nullable', 'array'],
+            'crop.width' => ['required_with:crop', 'integer'],
+            'crop.label' => ['required_with:photos', 'string'],
+            'links' => ['nullable', 'array'],
+            'links.*.url' => ['required_with:links.*', 'url'],
         ];
     }
 }
