@@ -149,6 +149,7 @@ Route::prefix('/api/v1')->name('api.v1.')->group(function () {
 Route::get('/inertia/dashboard', [InertiaController::class, 'dashboard'])->name('inertia.dashboard');
 Route::get('/inertia/settings', [InertiaController::class, 'settings'])->name('inertia.settings');
 Route::get('/inertia/profile', [InertiaController::class, 'profile'])->name('inertia.profile');
+Route::get('/inertia/replaces-shared', [InertiaController::class, 'replacesShared'])->name('inertia.replaces-shared');
 Route::get('/inertia/unsafe', [InertiaController::class, 'unsafe'])->name('inertia.unsafe');
 Route::get('/inertia/conditional', [InertiaController::class, 'conditional'])->name('inertia.conditional');
 Route::get('/inertia/users-list', [InertiaController::class, 'usersList'])->name('inertia.users-list');

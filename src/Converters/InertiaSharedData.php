@@ -15,6 +15,22 @@ class InertiaSharedData extends Converter
 {
     protected bool $withModuleOverride = true;
 
+    /**
+     * @var list<string>
+     */
+    protected static array $keys = [];
+
+    /**
+     * The shared props a page replaces when it has props of the same name.
+     *
+     * @param  array<string, mixed>  $props
+     * @return list<string>
+     */
+    public static function replacedBy(array $props): array
+    {
+        return array_values(array_intersect(self::$keys, array_map(strval(...), array_keys($props))));
+    }
+
     public function withModuleOverride(bool $withModuleOverride): void
     {
         $this->withModuleOverride = $withModuleOverride;
@@ -28,11 +44,15 @@ class InertiaSharedData extends Converter
      */
     public function convert(SharedDataComponent ...$middleware): array
     {
+        self::$keys = [];
+
         if ($middleware === []) {
             return [];
         }
 
         $data = Type::collapseArrays(Type::either(...array_map(fn ($shared) => ResourceProps::wrap($shared->data), $middleware)));
+
+        self::$keys = $data instanceof ArrayType ? array_map(strval(...), $data->keys()) : [];
 
         TypeScript::addFqnToNamespaced(
             'Inertia.SharedData',
