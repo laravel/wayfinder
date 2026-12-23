@@ -11,8 +11,6 @@
 
 Laravel Wayfinder bridges your Laravel backend and TypeScript frontend with zero friction. It automatically generates fully-typed TypeScript from your Laravel code. Stop manually maintaining route URLs, request types, and API contracts — Wayfinder keeps your frontend and backend perfectly in sync.
 
-> [!IMPORTANT]
-> Wayfinder is currently in Beta, the API is subject (and likely) to change prior to the v1.0.0 release. All notable changes will be documented in the [changelog](./CHANGELOG.md).
 
 Wayfinder generates TypeScript for:
 
@@ -32,7 +30,7 @@ Wayfinder generates TypeScript for:
 You may install Wayfinder via Composer:
 
 ```bash
-composer require laravel/wayfinder:dev-next
+composer require laravel/wayfinder
 ```
 
 After installation, you may publish the configuration file:
@@ -41,18 +39,20 @@ After installation, you may publish the configuration file:
 php artisan vendor:publish --tag=wayfinder-config
 ```
 
-## Upgrading from Previous Beta
+Coming from 0.1? Follow the [upgrade guide](./UPGRADE.md).
 
-This version of Wayfinder generates _way_ more TypeScript than the previous beta. If you are upgrading from the previous beta version, please note the following changes:
+## What Stays Stable
 
--   All files are generated, by default, under `resources/js/wayfinder`. Previously they were broken up between `actions` and `routes`.
--   `types.ts` is now `types.d.ts`
--   There is still a `routes` subdirectory for named routes, but there is no more `actions` subdirectory, the generated files simply follow the PHP namespace.
--   The following command line flags have been removed and replaced with corresponding config values in the `wayfinder` config:
-    -   `--skip-actions`
-    -   `--skip-routes`
-    -   `--with-form`
--   If you are using the Wayfinder Vite plugin, remove the `routes`, `actions`, and `withForm` arguments
+Wayfinder follows semantic versioning. Until 2.0, these keep working the way they do now:
+
+-   The `wayfinder:generate` command, its options and its exit codes
+-   The configuration file
+-   The paths you import from
+-   The signatures of the generated functions
+
+The types Wayfinder reads from your code may get more precise in a minor release: an `unknown` can become a `string`, or a value can turn out to be nullable. That can turn up new type errors in your app, so commit your lock files.
+
+[Ranger](https://github.com/laravel/ranger) and [Surveyor](https://github.com/laravel/surveyor), which read your code for Wayfinder, stay on 0.x and may change in any release.
 
 ## Generating TypeScript
 
@@ -79,7 +79,29 @@ php artisan wayfinder:generate --path=resources/ts/api
 
 ### Automating Generation
 
-For development, you may want to regenerate TypeScript whenever your PHP files change. Add the command to your build process or use a file watcher.
+The Vite plugin runs the command when a build starts, and again when a PHP file changes:
+
+```bash
+npm install --save-dev @laravel/vite-plugin-wayfinder
+```
+
+```ts
+import { wayfinder } from "@laravel/vite-plugin-wayfinder";
+
+export default defineConfig({
+    plugins: [
+        wayfinder({
+            patterns: ["routes/**/*.php", "app/**/*.php"],
+        }),
+    ],
+});
+```
+
+You can leave `resources/js/wayfinder` out of version control. If your deploy script caches routes, run `php artisan route:clear` before the build, or Wayfinder reads the routes of the release before.
+
+### When Something Fails
+
+If one part of the app can't be read, the command still generates the rest. It names what is missing, keeps the files it wrote earlier and exits with an error.
 
 ## Routes & Controller Actions
 
@@ -372,7 +394,7 @@ export namespace App.Models {
         email: string;
         email_verified_at: string | null;
         is_admin: boolean;
-        posts: App.Models.Post[];
+        posts?: App.Models.Post[];
     };
 }
 ```
@@ -386,6 +408,10 @@ function displayUser(user: App.Models.User) {
     console.log(user.name, user.email);
 }
 ```
+
+Relations are optional, because Laravel only sends the ones you loaded. A relation listed in the model's `$with` is always there, so it's required.
+
+The columns come from your database. When a model's table can't be read, its type only has what the code describes and accepts any other key, and the command tells you which models that affects. `@property` annotations fill the gap, and win over what the database says.
 
 Attributes listed in `$hidden` are left out, as is anything marked with the `WayfinderIgnore` attribute — see [Leaving Things Out](#leaving-things-out).
 
@@ -560,6 +586,8 @@ export namespace Inertia {
     };
 }
 ```
+
+If several Inertia middleware share data, or your code calls `Inertia::share()`, the type covers them all: a prop that isn't on every page is optional.
 
 Wayfinder also writes `inertia-config.d.ts`, which augments `@inertiajs/core`'s `InertiaConfig` so `usePage().props` knows your shared data without any setup. If your app already declares `sharedPageProps` itself (the starter kits do, in `resources/js/types/global.d.ts`), the two declarations clash: TypeScript reports an error when `skipLibCheck` is off, and otherwise silently keeps whichever file it reads first. Remove your declaration to use Wayfinder's, or set `generate.inertia.config` to `false` to keep yours.
 
