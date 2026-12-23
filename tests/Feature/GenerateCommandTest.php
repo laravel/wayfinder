@@ -2,7 +2,13 @@
 
 use Illuminate\Config\Repository;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Collection;
 use Laravel\Ranger\Collectors\Enums;
+use Laravel\Ranger\Collectors\InertiaSharedData;
+use Laravel\Ranger\Components\InertiaSharedData as SharedData;
+use Laravel\Surveyor\Analyzer\Analyzer;
+use Laravel\Surveyor\Types\ArrayType;
+use Laravel\Surveyor\Types\Type;
 use Laravel\Wayfinder\Console\GenerateCommand;
 use Symfony\Component\Process\Process;
 
@@ -284,6 +290,29 @@ test('inertia config augmentation can be turned off', function () {
 
     expect(join_paths($this->tempPath, 'inertia-config.d.ts'))->not->toBeFile();
     expect($this->files->get(join_paths($this->tempPath, 'types.d.ts')))->toContain('export type SharedData');
+});
+
+test('two inertia middleware share one type that covers both', function () {
+    $this->app->bind(InertiaSharedData::class, fn () => new class(app(Analyzer::class)) extends InertiaSharedData
+    {
+        public function collect(): Collection
+        {
+            return collect([
+                new SharedData(new ArrayType(['name' => Type::string(), 'admin' => Type::bool()]), true),
+                new SharedData(new ArrayType(['name' => Type::int(), 'tenant' => Type::string()])),
+            ]);
+        }
+    });
+
+    generate($this);
+
+    $types = $this->files->get(join_paths($this->tempPath, 'types.d.ts'));
+
+    expect(substr_count($types, 'export type SharedData'))->toBe(1)
+        ->and($types)->toMatch('/type SharedData = \{ name: (string \| number|number \| string), admin\?: boolean, tenant\?: string \}/')
+        ->and($this->files->get(join_paths($this->tempPath, 'inertia-config.d.ts')))
+        ->toContain('admin?: boolean')
+        ->toContain('errorValueType: string | string[]');
 });
 
 test('echo events augment the global events interface', function () {
