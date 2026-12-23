@@ -4,6 +4,8 @@ import {
     optional,
 } from "../workbench/resources/js/wayfinder/App/Http/Controllers/OptionalController";
 
+import { landing } from "../workbench/resources/js/wayfinder/routes";
+
 describe("optional", async () => {
     test("url", () => {
         expect(optional.url()).toBe("/optional");
@@ -13,6 +15,12 @@ describe("optional", async () => {
     test("definition", () => {
         expect(optional.definition.url).toBe("/optional/{parameter?}");
     });
+});
+
+test("keeps the slash when an optional parameter is the whole path", () => {
+    expect(landing.url()).toBe("/");
+    expect(landing.url({ locale: "en" })).toBe("/en");
+    expect(landing.url(undefined, { query: { a: 1 } })).toBe("/?a=1");
 });
 
 test("url supports falsy optional values", () => {
