@@ -110,6 +110,7 @@ Then run your type check. These are the changes most likely to show up:
 | A resource in Inertia props | `users: { id: number }[]` | `users: { data: { id: number }[] }`, as Inertia sends it. Resources with wrapping turned off stay the same. |
 | An enum without values | `0 \| 1` | `"Draft" \| "Published"`, in the constants too |
 | Dotted validation rules | `"tags.*"?: string` | `tags?: string[]` |
+| A boolean column without a cast, on MySQL or SQLite | `boolean` | `number`, as the database sends it. Add a `boolean` cast to get `boolean`. |
 | A `VITE_` variable | `number` or `null` for some values | Always `string`, as Vite sends it |
 | A plain `array` | `unknown[]` | `unknown[] \| Record<string, unknown>` |
 | An array with string keys | `Record<string, T>` | `Record<string, T> \| []`, because PHP sends an empty one as `[]` |
