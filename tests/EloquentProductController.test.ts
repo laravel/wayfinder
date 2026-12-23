@@ -20,4 +20,10 @@ describe("EloquentProductController", () => {
     test("Show narrows product to App.Models.Product", () => {
         expect(types()).toContain("{ product: App.Models.Product }");
     });
+
+    test("Featured adds the attribute the controller assigns", () => {
+        expect(types()).toContain(
+            "{ product: App.Models.Product & { is_featured: boolean } }",
+        );
+    });
 });

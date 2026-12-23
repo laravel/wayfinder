@@ -55,6 +55,7 @@ Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.
 
 Route::get('/eloquent-products', [EloquentProductController::class, 'index'])->name('eloquent-products.index');
 Route::get('/eloquent-products/{product}', [EloquentProductController::class, 'show'])->name('eloquent-products.show');
+Route::get('/eloquent-products/{product}/featured', [EloquentProductController::class, 'featured'])->name('eloquent-products.featured');
 
 Route::get('/date-time', [DateTimeController::class, 'show'])->name('date-time.show');
 Route::get('/class-reference', [ClassReferenceController::class, 'show'])->name('class-reference.show');
