@@ -411,7 +411,7 @@ function displayUser(user: App.Models.User) {
 
 Relations are optional, because Laravel only sends the ones you loaded. A relation listed in the model's `$with` is always there, so it's required.
 
-The columns come from your database. When a model's table can't be read, its type only has what the code describes and accepts any other key, and the command tells you which models that affects. `@property` annotations fill the gap, and win over what the database says.
+The columns come from your database, or from your migrations when there's no database to ask. When neither says what a table has, the model's type only has what the code describes and accepts any other key, and the command tells you which models that affects. `@property` annotations fill the gap, and win over what the database says.
 
 Attributes listed in `$hidden` are left out, as is anything marked with the `WayfinderIgnore` attribute — see [Leaving Things Out](#leaving-things-out).
 
