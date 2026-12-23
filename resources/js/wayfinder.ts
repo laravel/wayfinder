@@ -29,7 +29,8 @@ export type RouteDefinition<
 > = {
     url: string;
     component?: TComponent;
-} & RouteTypes<TRequest, TResponse> & (TMethod extends Method[] ? { methods: TMethod } : { method: TMethod });
+} & RouteTypes<TRequest, TResponse> &
+    (TMethod extends Method[] ? { methods: TMethod } : { method: TMethod });
 
 export type RouteFormDefinition<
     TMethod extends Method,
@@ -189,10 +190,7 @@ export const validateParameters = (
     }
 };
 
-export const requireParameter = <T>(
-    value: T,
-    name: string,
-): NonNullable<T> => {
+export const requireParameter = <T>(value: T, name: string): NonNullable<T> => {
     if (value === null || value === undefined) {
         throw Error(
             value === null
