@@ -197,13 +197,13 @@ class TypeScript
         return self::block($key.': '.$value);
     }
 
-    public static function objectToRecord(array|Collection $values, $quote = true, $inline = false): ObjectBuilder|VariableBuilder
+    public static function objectToRecord(array|Collection $values, $quote = true, $inline = false, $open = false): ObjectBuilder|VariableBuilder
     {
         if (count($values) === 0) {
             return self::block('Record<string, never>');
         }
 
-        $object = self::object()->inline($inline);
+        $object = self::object()->inline($inline)->open($open);
 
         foreach ($values as $key => $value) {
             $optional = $value instanceof Type && $value->isOptional();
@@ -223,13 +223,13 @@ class TypeScript
         return $object;
     }
 
-    public static function objectToTypeObject(array|Collection $values, $quote = true, $inline = false): TypeObjectBuilder|VariableBuilder
+    public static function objectToTypeObject(array|Collection $values, $quote = true, $inline = false, $open = false): TypeObjectBuilder|VariableBuilder
     {
         if (count($values) === 0) {
             return self::block('Record<string, never>');
         }
 
-        $object = self::typeObject()->inline($inline);
+        $object = self::typeObject()->inline($inline)->open($open);
 
         foreach ($values as $key => $value) {
             $optional = $value instanceof Type && $value->isOptional();
