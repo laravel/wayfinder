@@ -2,7 +2,11 @@
 
 namespace Tests\Unit\Registry;
 
+use App\Models\Product;
+use Illuminate\Container\Container;
+use Laravel\Surveyor\Analyzer\ModelAnalyzer;
 use Laravel\Surveyor\Types;
+use Laravel\Wayfinder\Langs\TypeScript;
 use Laravel\Wayfinder\Registry\TypeScriptConverter;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +26,20 @@ class TypeScriptConverterTest extends TestCase
         $array = Types\Type::array(['number' => Types\Type::int(), 'string' => Types\Type::string()]);
 
         $this->assertSame('{ number: number, string: string }', preg_replace('/\s+/', ' ', $this->converter->convert($array)));
+    }
+
+    public function test_a_model_loaded_with_some_columns_leaves_out_the_rest(): void
+    {
+        $analyzer = $this->createStub(ModelAnalyzer::class);
+        $analyzer->method('differences')->willReturn(['missing' => ['name', 'sku'], 'extra' => ['label' => Types\Type::string()]]);
+        Container::getInstance()->instance(ModelAnalyzer::class, $analyzer);
+
+        $products = Types\Type::arrayShape(Types\Type::int(), (new Types\ClassType(Product::class))->withColumns(['id', 'label']));
+
+        $this->assertSame(
+            '(Omit<'.TypeScript::classReference(Product::class).', "name" | "sku"> & { label: string })[]',
+            preg_replace('/\s+/', ' ', $this->converter->convert($products)),
+        );
     }
 
     public function test_array_shape_with_unknown_key_produces_record_type(): void

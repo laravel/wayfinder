@@ -21,4 +21,13 @@ class EloquentProductController
             'product' => $product,
         ]);
     }
+
+    public function featured(Product $product): Response
+    {
+        $product->is_featured = $product->relatedProducts()->exists();
+
+        return Inertia::render('EloquentProducts/Featured', [
+            'product' => $product,
+        ]);
+    }
 }
