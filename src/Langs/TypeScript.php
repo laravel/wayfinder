@@ -20,10 +20,14 @@ class TypeScript
 
     protected static $safeImports = [];
 
+    /** @var array<string, true> */
+    protected static array $rootAliases = [];
+
     public static function reset(): void
     {
         static::$namespaced = [];
         static::$safeImports = [];
+        static::$rootAliases = [];
     }
 
     public const RESERVED_KEYWORDS = [
@@ -206,8 +210,9 @@ class TypeScript
         $object = self::object()->inline($inline)->open($open);
 
         foreach ($values as $key => $value) {
-            $optional = $value instanceof Type && $value->isOptional();
-            $value = $value instanceof Type ? self::fromSurveyorType($value) : $value;
+            $isType = $value instanceof Type;
+            $optional = $isType && $value->isOptional();
+            $value = $isType ? self::fromSurveyorType($value) : $value;
 
             if (is_array($value) || $value instanceof Collection) {
                 $value = self::objectToRecord($value, $quote);
@@ -217,6 +222,8 @@ class TypeScript
                 ->key($key)
                 ->value($value)
                 ->optional($optional)
+                // `{ number }` is a value, not a type.
+                ->shorthand(! $isType)
                 ->quote($quote);
         }
 
@@ -352,7 +359,14 @@ class TypeScript
 
     public static function getNamespacedFormatted(): Collection
     {
-        $lines = self::formatNamespaced(self::getNamespaced()->undot())->flatten();
+        $namespaces = self::nestedNamespaces();
+        self::$rootAliases = [];
+
+        $lines = self::formatNamespaced(collect($namespaces), roots: array_map(strval(...), array_keys($namespaces)))->flatten();
+
+        foreach (array_reverse(array_keys(self::$rootAliases)) as $root) {
+            $lines->prepend('import '.self::rootAlias($root)." = {$root};".PHP_EOL);
+        }
 
         return $lines->map(function ($line, $index) use ($lines) {
             $previousLine = $lines->get($index - 1, '');
@@ -369,9 +383,70 @@ class TypeScript
         });
     }
 
-    protected static function formatNamespaced(Collection $namespaced, $indent = 0): Collection
+    /**
+     * A page may share its name with a folder of pages, and either may come first.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function nestedNamespaces(): array
     {
-        return $namespaced->map(function ($content, $key) use ($indent) {
+        $nested = [];
+
+        foreach (self::$namespaced as $path => $blocks) {
+            $current = &$nested;
+
+            foreach (explode('.', $path) as $segment) {
+                $current[$segment] ??= [];
+                $current = &$current[$segment];
+            }
+
+            $current = [...$blocks, ...$current];
+            unset($current);
+        }
+
+        return $nested;
+    }
+
+    protected static function rootAlias(string $root): string
+    {
+        return "Root{$root}";
+    }
+
+    /**
+     * Inside a namespace that has an App of its own, App.Models means that one.
+     *
+     * @param  list<string>  $hidden
+     */
+    protected static function reachHiddenRoots(string $line, array $hidden): string
+    {
+        if ($hidden === [] || str_starts_with(ltrim($line), '*')) {
+            return $line;
+        }
+
+        $roots = implode('|', array_map(preg_quote(...), $hidden));
+
+        return preg_replace_callback(
+            '/"(?:\\\\.|[^"\\\\])*"|(?<![\w.$])('.$roots.')(?=\.)/',
+            function ($match) {
+                if (! isset($match[1])) {
+                    return $match[0];
+                }
+
+                self::$rootAliases[$match[1]] = true;
+
+                return self::rootAlias($match[1]);
+            },
+            $line,
+        );
+    }
+
+    /**
+     * @param  list<string>  $roots
+     * @param  list<string>  $hidden
+     */
+    protected static function formatNamespaced(Collection $namespaced, $indent = 0, array $roots = [], array $hidden = []): Collection
+    {
+        return $namespaced->map(function ($content, $key) use ($indent, $roots, $hidden) {
             if (! is_array($content)) {
                 return collect(explode(PHP_EOL, (string) $content))
                     ->map(fn ($line) => self::indent($line, $indent))
@@ -380,7 +455,7 @@ class TypeScript
 
             if (array_is_list($content)) {
                 return collect($content)->map(
-                    fn ($c) => collect(explode(PHP_EOL, $c))->map(fn ($line) => self::indent($line, $indent))->implode(PHP_EOL)
+                    fn ($c) => collect(explode(PHP_EOL, $c))->map(fn ($line) => self::indent(self::reachHiddenRoots($line, $hidden), $indent))->implode(PHP_EOL)
                 )->implode(PHP_EOL);
             }
 
@@ -393,13 +468,14 @@ class TypeScript
 
             foreach ($leaves as $leaf) {
                 $result[] = collect(explode(PHP_EOL, (string) $leaf))
-                    ->map(fn ($line) => self::indent($line, $indent))
+                    ->map(fn ($line) => self::indent(self::reachHiddenRoots($line, $hidden), $indent))
                     ->implode(PHP_EOL);
             }
 
             if (! empty($children)) {
                 $result[] = self::indent("export namespace {$safeKey} {", $indent);
-                $result[] = self::formatNamespaced(collect($children), $indent + 1);
+                $namespaces = array_keys(array_filter($children, fn ($child) => ! array_is_list($child)));
+                $result[] = self::formatNamespaced(collect($children), $indent + 1, $roots, array_values(array_unique([...$hidden, ...array_intersect($roots, $namespaces)])));
                 $result[] = self::indent('}', $indent);
             }
 

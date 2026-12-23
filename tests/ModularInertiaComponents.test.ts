@@ -41,4 +41,9 @@ describe("Modular Inertia Components (:: separator)", () => {
         expect(content).toContain("Inertia.Pages.Authorization.Login");
         expect(content).toContain("Inertia.Pages.Authorization.Register");
     });
+
+    test("gives a page whose name starts with a digit a valid type name", () => {
+        expect(content).toMatch(/export type _404\s*=.*path: string/);
+        expect(content).toContain("Inertia.Pages.Errors._404");
+    });
 });

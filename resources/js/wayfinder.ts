@@ -10,7 +10,16 @@ export type QueryParams = {
 };
 
 type Method =
-    "get" | "post" | "put" | "delete" | "patch" | "head" | "options" | "query";
+    | "get"
+    | "post"
+    | "put"
+    | "delete"
+    | "patch"
+    | "head"
+    | "options"
+    | "query"
+    // Laravel takes any verb, such as LOCK.
+    | (string & {});
 type UrlDefaults = Record<string, unknown>;
 
 let urlDefaults: () => UrlDefaults = () => ({});
