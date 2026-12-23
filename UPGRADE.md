@@ -54,7 +54,7 @@ These options do nothing now, apart from printing a warning. Each has a value in
 | `--skip-actions`  | `'actions' => false` under `generate.route`                |
 | `--skip-routes`   | `'named' => false` under `generate.route`                  |
 | `--with-form`     | On by default: `'form_variant'` under `generate.route`     |
-| `--skip-database` | Not needed: without a database, everything but the columns still comes out |
+| `--skip-database` | Not needed: without a database, the columns come from your migrations |
 
 ### 6. Check your `sharedPageProps`
 
@@ -74,7 +74,7 @@ Then run your type check and your build.
 ### Good to know
 
 - The command exits with an error when part of it fails. It still writes the rest, and names what is missing. If your build ignored the exit code before, look at it now.
-- Models get their columns from the database. When it can't be reached, the command says so and leaves those types open.
+- Models get their columns from the database. When it can't be reached, they come from your migrations. If those can't be fully followed, the command says so and leaves the type open.
 - If `APP_URL` has a port, routes with their own domain now include it, as Laravel's `route()` does: `//example.test:8001/...`.
 - Leaving out a required route parameter now throws an error instead of building a broken URL.
 - An enum without values uses its case names, the way Laravel sends them.

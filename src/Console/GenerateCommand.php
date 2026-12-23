@@ -240,7 +240,7 @@ class GenerateCommand extends Command
 
         $names = implode(', ', array_map(class_basename(...), $this->unreadModels));
 
-        warning("No columns found for these models, so their types only have what their code describes: {$names}.");
+        warning("Some columns of these models are unknown, so their types accept any other key: {$names}.");
 
         foreach (ModelTable::unreachable() as $connection => $e) {
             // A query's own message repeats the whole query.

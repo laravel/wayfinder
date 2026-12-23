@@ -356,13 +356,14 @@ test('a collector that fails does not take the others with it', function () {
     expect($route)->toBeFile()->and($enum)->toBeFile();
 });
 
-test('without a database everything but the columns still comes out', function () {
+test('without a database the columns come from the migrations', function () {
     $process = runGenerateProcess($this, env: ['DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
     $types = $this->files->get(join_paths($this->tempPath, 'types.d.ts'));
 
     expect($process->getExitCode())->toBe(0)
-        ->and(outputOf($process))->toContain('No columns found for these models', "The [mysql] database can't be reached")
-        ->and($types)->toMatch('/export type User = .*\[key: string\]: unknown/')
+        ->and(outputOf($process))->toContain('Some columns of these models are unknown', "The [mysql] database can't be reached")
+        ->and($types)->toMatch('/export type Product = .*related_products\?: .*\[key: string\]: unknown/i')
+        ->and($types)->toMatch('/export type User = (?!.*\[key: string\]).*email: string/')
         ->and($types)->toContain('export type PostStatus = "draft"')
         ->and(join_paths($this->tempPath, 'routes', 'posts', 'index.ts'))->toBeFile();
 });
