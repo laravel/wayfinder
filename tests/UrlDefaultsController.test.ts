@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
     mixedDefaults,
     onlyDefaults,
+    scopedDefaults,
 } from "../workbench/resources/js/actions/App/Http/Controllers/UrlDefaultsController";
 
 describe("onlyDefault", async () => {
@@ -41,6 +42,27 @@ describe("mixedDefault", async () => {
 
         expect(mixedDefaults({ timezone: "UTC", locale: "es" })).toEqual({
             url: "/with-defaults/es/also/UTC",
+            method: "post",
+        });
+    });
+});
+
+describe("scopedDefaults", async () => {
+    test("url", () => {
+        expect(scopedDefaults.url()).toBe("/with-scoped-defaults/acme");
+        expect(scopedDefaults.url({ organization: "laravel" })).toBe(
+            "/with-scoped-defaults/laravel",
+        );
+    });
+
+    test("default method", () => {
+        expect(scopedDefaults()).toEqual({
+            url: "/with-scoped-defaults/acme",
+            method: "post",
+        });
+
+        expect(scopedDefaults({ organization: "laravel" })).toEqual({
+            url: "/with-scoped-defaults/laravel",
             method: "post",
         });
     });

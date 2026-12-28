@@ -10,6 +10,7 @@ class UrlDefaultsMiddleware
     {
         URL::defaults([
             'locale' => 'en',
+            'organization:slug' => 'acme',
         ]);
 
         return $next($request);
