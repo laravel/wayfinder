@@ -11,8 +11,6 @@
 
 Laravel Wayfinder bridges your Laravel backend and TypeScript frontend with zero friction. It automatically generates fully-typed TypeScript from your Laravel code. Stop manually maintaining route URLs, request types, and API contracts — Wayfinder keeps your frontend and backend perfectly in sync.
 
-> [!IMPORTANT]
-> Wayfinder is currently in Beta, the API is subject (and likely) to change prior to the v1.0.0 release. All notable changes will be documented in the [changelog](./CHANGELOG.md).
 
 Wayfinder generates TypeScript for:
 
@@ -32,7 +30,7 @@ Wayfinder generates TypeScript for:
 You may install Wayfinder via Composer:
 
 ```bash
-composer require laravel/wayfinder:dev-next
+composer require laravel/wayfinder
 ```
 
 After installation, you may publish the configuration file:
@@ -41,18 +39,20 @@ After installation, you may publish the configuration file:
 php artisan vendor:publish --tag=wayfinder-config
 ```
 
-## Upgrading from Previous Beta
+Coming from 0.1 or `dev-next`? Follow the [upgrade guide](./UPGRADE.md).
 
-This version of Wayfinder generates _way_ more TypeScript than the previous beta. If you are upgrading from the previous beta version, please note the following changes:
+## What Stays Stable
 
--   All files are generated, by default, under `resources/js/wayfinder`. Previously they were broken up between `actions` and `routes`.
--   `types.ts` is now `types.d.ts`
--   There is still a `routes` subdirectory for named routes, but there is no more `actions` subdirectory, the generated files simply follow the PHP namespace.
--   The following command line flags have been removed and replaced with corresponding config values in the `wayfinder` config:
-    -   `--skip-actions`
-    -   `--skip-routes`
-    -   `--with-form`
--   If you are using the Wayfinder Vite plugin, remove the `routes`, `actions`, and `withForm` arguments
+Wayfinder follows semantic versioning. Until 2.0, these keep working the way they do now:
+
+-   The `wayfinder:generate` command, its options and its exit codes
+-   The configuration file
+-   The paths you import from
+-   The signatures of the generated functions
+
+The types Wayfinder reads from your code may get more precise in a minor release: an `unknown` can become a `string`, or a value can turn out to be nullable. That can turn up new type errors in your app, so commit your lock files.
+
+[Ranger](https://github.com/laravel/ranger) and [Surveyor](https://github.com/laravel/surveyor), which read your code for Wayfinder, stay on 0.x and may change in any release.
 
 ## Generating TypeScript
 
@@ -79,7 +79,29 @@ php artisan wayfinder:generate --path=resources/ts/api
 
 ### Automating Generation
 
-For development, you may want to regenerate TypeScript whenever your PHP files change. Add the command to your build process or use a file watcher.
+The Vite plugin runs the command when a build starts, and again when a PHP file changes:
+
+```bash
+npm install --save-dev @laravel/vite-plugin-wayfinder
+```
+
+```ts
+import { wayfinder } from "@laravel/vite-plugin-wayfinder";
+
+export default defineConfig({
+    plugins: [
+        wayfinder({
+            patterns: ["routes/**/*.php", "app/**/*.php"],
+        }),
+    ],
+});
+```
+
+You can leave `resources/js/wayfinder` out of version control. If your deploy script caches routes, run `php artisan route:clear` before the build, or Wayfinder reads the routes of the release before.
+
+### When Something Fails
+
+If one part of the app can't be read, the command still generates the rest. It names what is missing, keeps the files it wrote earlier and exits with an error.
 
 ## Routes & Controller Actions
 
@@ -141,6 +163,33 @@ PostController.index({ query: { active: [true, false] } });
 // Merge with existing query string
 PostController.index({ mergeQuery: { page: 3 } });
 ```
+
+### URL Defaults
+
+A parameter with a default from `URL::defaults()` is optional. Wayfinder builds a literal default into the generated code. When the default depends on the request, tell the browser what it is:
+
+```typescript
+import { setUrlDefaults } from "@/wayfinder";
+
+setUrlDefaults({ team: currentTeam.slug });
+```
+
+Building the URL without that value throws an error.
+
+### Absolute URLs
+
+URLs are relative to the current domain. Set a base to put an origin or a path in front of all of them:
+
+```typescript
+import { setUrlBase } from "@/wayfinder";
+
+setUrlBase("https://example.com");
+
+PostController.index.url();
+// 'https://example.com/posts'
+```
+
+You can also pass a function. Routes with a domain of their own keep it.
 
 ### HTTP Method Variants
 
@@ -299,6 +348,21 @@ import { App } from "@/wayfinder/types";
 const form = useForm<App.Http.Controllers.PostController.Store.Request>();
 ```
 
+### Types From a Route
+
+`RequestOf` and `ResponseOf` read a route's types from its function, so you don't have to spell out the namespace:
+
+```typescript
+import type { RequestOf, ResponseOf } from "@/wayfinder";
+import { store } from "@/wayfinder/App/Http/Controllers/PostController";
+
+const form = useForm<RequestOf<typeof store>>();
+
+type Created = ResponseOf<typeof store>;
+```
+
+For an Inertia route, `ResponseOf` is the page's props. When Wayfinder can't tell what a route answers with, it is `unknown`.
+
 ## Eloquent Models
 
 Wayfinder generates TypeScript interfaces for your Eloquent models, including their attributes and relationships.
@@ -330,7 +394,7 @@ export namespace App.Models {
         email: string;
         email_verified_at: string | null;
         is_admin: boolean;
-        posts: App.Models.Post[];
+        posts?: App.Models.Post[];
     };
 }
 ```
@@ -344,6 +408,10 @@ function displayUser(user: App.Models.User) {
     console.log(user.name, user.email);
 }
 ```
+
+Relations are optional, because Laravel only sends the ones you loaded. A relation listed in the model's `$with` is always there, so it's required.
+
+The columns come from your database, or from your migrations when there's no database to ask. When neither says what a table has, the model's type only has what the code describes and accepts any other key, and the command tells you which models that affects. `@property` annotations fill the gap, and win over what the database says.
 
 Attributes listed in `$hidden` are left out, as is anything marked with the `WayfinderIgnore` attribute — see [Leaving Things Out](#leaving-things-out).
 
@@ -396,6 +464,8 @@ function setStatus(status: App.Enums.PostStatus) {
 ```
 
 A case can be left out of the generated enum, either always or only for some builds — see [Leaving Things Out](#leaving-things-out).
+
+The cases of an enum without values use their names, which is what Laravel sends in JSON.
 
 ### Enum Methods
 
@@ -516,6 +586,10 @@ export namespace Inertia {
     };
 }
 ```
+
+If several Inertia middleware share data, or your code calls `Inertia::share()`, the type covers them all: a prop that isn't on every page is optional.
+
+Wayfinder also writes `inertia-config.d.ts`, which augments `@inertiajs/core`'s `InertiaConfig` so `usePage().props` knows your shared data without any setup. If your app already declares `sharedPageProps` itself (the starter kits do, in `resources/js/types/global.d.ts`), the two declarations clash: TypeScript reports an error when `skipLibCheck` is off, and otherwise silently keeps whichever file it reads first. Remove your declaration to use Wayfinder's, or set `generate.inertia.config` to `false` to keep yours.
 
 ## Broadcast Channels
 
@@ -842,8 +916,11 @@ The configuration file is located at `config/wayfinder.php`:
 ```php
 return [
     'generate' => [
+        // Leave declarations out of the generated files
         'ignore' => [
+            // Attribute classes treated the same as Laravel\Wayfinder\Attributes\WayfinderIgnore
             'attributes' => [],
+            // Comment tags that leave out the array key they sit on
             'tags' => ['wayfinder-ignore'],
         ],
         'route' => [
@@ -851,13 +928,18 @@ return [
             'named' => env('WAYFINDER_GENERATE_NAMED_ROUTES', true),
             'form_variant' => env('WAYFINDER_GENERATE_FORM_VARIANT', true),
             'ignore' => [
+                // Patterns to ignore for URLs (e.g. 'nova-api/*')
                 'urls' => [],
-                'names' => ['nova.*'],
+                // Patterns to ignore for route names (e.g. 'nova.*')
+                'names' => ['boost.*', 'nova.*'],
             ],
         ],
         'models' => env('WAYFINDER_GENERATE_MODELS', true),
         'inertia' => [
             'shared_data' => env('WAYFINDER_GENERATE_INERTIA_SHARED_DATA', true),
+            'component' => env('WAYFINDER_GENERATE_INERTIA_COMPONENT', false),
+            // Augment @inertiajs/core's InertiaConfig with the shared data and error types
+            'config' => env('WAYFINDER_GENERATE_INERTIA_CONFIG', true),
         ],
         'broadcast' => [
             'channels' => env('WAYFINDER_GENERATE_BROADCAST_CHANNELS', true),
@@ -866,10 +948,6 @@ return [
         'environment_variables' => env('WAYFINDER_GENERATE_ENVIRONMENT_VARIABLES', true),
         'enums' => env('WAYFINDER_GENERATE_ENUMS', true),
         'enum_methods' => env('WAYFINDER_GENERATE_ENUM_METHODS', false),
-    ],
-
-    'format' => [
-        'enabled' => env('WAYFINDER_FORMAT_ENABLED', false),
     ],
 
     'cache' => [
@@ -891,15 +969,16 @@ return [
 | `generate.route.named`           | Generate named route files             | `true`                    |
 | `generate.route.form_variant`    | Include `.form` method variants        | `true`                    |
 | `generate.route.ignore.urls`     | URL patterns to ignore                 | `[]`                      |
-| `generate.route.ignore.names`    | Route name patterns to ignore          | `['nova.*']`              |
+| `generate.route.ignore.names`    | Route name patterns to ignore          | `['boost.*', 'nova.*']`   |
 | `generate.models`                | Generate model types                   | `true`                    |
 | `generate.inertia.shared_data`   | Generate Inertia shared data types     | `true`                    |
+| `generate.inertia.component`     | Type the `component` of Inertia route helpers | `false`            |
+| `generate.inertia.config`        | Write `inertia-config.d.ts`, typing shared data and errors in `@inertiajs/core` | `true` |
 | `generate.broadcast.channels`    | Generate broadcast channel helpers     | `true`                    |
 | `generate.broadcast.events`      | Generate broadcast event types         | `true`                    |
 | `generate.environment_variables` | Generate Vite env variable types       | `true`                    |
 | `generate.enums`                 | Generate PHP enum types                | `true`                    |
 | `generate.enum_methods`          | Resolve enum methods for each case     | `false`                   |
-| `format.enabled`                 | Format generated files with Biome      | `false`                   |
 | `cache.enabled`                  | Enable caching for faster regeneration | `true`                    |
 | `cache.directory`                | Directory for cache files              | `storage/wayfinder-cache` |
 | `memory_limit`                   | What to run generation under           | `null`                    |

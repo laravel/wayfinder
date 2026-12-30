@@ -8,10 +8,10 @@ describe("InertiaData with API Resources", () => {
         "../workbench/resources/js/wayfinder/types.d.ts"
     );
 
-    test("a UserResource::collection() in Inertia data generates a typed array", () => {
+    test("a UserResource::collection() in Inertia data is typed as the response Inertia sends", () => {
         const content = readFileSync(typesPath, "utf-8");
         expect(content).toContain(
-            "export type UsersList = Inertia.SharedData & { users: { id: number, name: string, email: string }[], featured: { id: number, name: string, email: string } }"
+            "export type UsersList = Inertia.SharedData & { users: { data: { id: number, name: string, email: string }[] }, featured: { data: { id: number, name: string, email: string } } }"
         );
     });
 

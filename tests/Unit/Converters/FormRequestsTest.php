@@ -32,10 +32,9 @@ class FormRequestsTest extends TestCase
             'matrix.*.*' => new Collection([new Rule(['Integer', []])]),
         ]);
 
-        $this->assertStringContainsString('tags: string[];', $definition);
-        $this->assertStringContainsString('scores?: (number | null)[] | null;', $definition);
-        $this->assertStringContainsString('meta?: unknown[] | null;', $definition);
-        $this->assertStringContainsString('"meta.keywords": string[];', $definition);
-        $this->assertStringContainsString('matrix: number[][];', $definition);
+        $this->assertStringContainsString('tags: string[]', $definition);
+        $this->assertStringContainsString('scores?: (number | null)[] | null', $definition);
+        $this->assertStringContainsString('meta?: { keywords: string[] } | null', $definition);
+        $this->assertStringContainsString('matrix: number[][]', $definition);
     }
 }

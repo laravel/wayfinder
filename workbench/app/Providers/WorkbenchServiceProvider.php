@@ -14,6 +14,8 @@ class WorkbenchServiceProvider extends ServiceProvider
     public function register(): void
     {
         Config::set([
+            // Laravel refuses to serve two disks from the same address.
+            'filesystems.disks.local.serve' => false,
             'filesystems.disks.export' => [
                 'driver' => 'local',
                 'root' => database_path('data/exports'),

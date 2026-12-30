@@ -48,14 +48,14 @@ describe("Enums", () => {
         ]);
     });
 
-    test("has correct enum cases with numeric values", () => {
-        expect(UnitEnum.None).toBe(0);
-        expect(UnitEnum.Open).toBe(1);
-        expect(UnitEnum.Done).toBe(2);
+    test("uses the case names of a unit enum, as Laravel does", () => {
+        expect(UnitEnum.None).toBe("None");
+        expect(UnitEnum.Open).toBe("Open");
+        expect(UnitEnum.Done).toBe("Done");
     });
 
-    test("namespaced unit enum type is a numeric union", () => {
-        expectTypeOf<App.Enums.UnitEnum>().toEqualTypeOf<0 | 1 | 2>();
+    test("namespaced unit enum type is a union of case names", () => {
+        expectTypeOf<App.Enums.UnitEnum>().toEqualTypeOf<"None" | "Open" | "Done">();
     });
 
     test("namespaced string-backed enum type is a string union", () => {
@@ -69,9 +69,9 @@ describe("Enums", () => {
     });
 
     test("exports individual case constants", () => {
-        expect(UnitEnum.None).toBe(0);
-        expect(UnitEnum.Open).toBe(1);
-        expect(UnitEnum.Done).toBe(2);
+        expect(UnitEnum.None).toBe("None");
+        expect(UnitEnum.Open).toBe("Open");
+        expect(UnitEnum.Done).toBe("Done");
     });
 
     test("exports individual case constants", () => {
@@ -235,8 +235,12 @@ describe("Enum methods", () => {
         expect(PriorityMeta[Priority.High].multiplier).toBe(2.5);
     });
 
-    test("keys unit enums by their generated index", () => {
-        expect(Object.keys(UnitEnumMeta)).toEqual(["0", "1", "2"]);
+    test("keys unit enums by their case names", () => {
+        expect(Object.keys(UnitEnumMeta)).toEqual([
+            "None",
+            "Open",
+            "Done",
+        ]);
         expect(UnitEnumMeta[UnitEnum.None].label).toBe("Not Started");
         expect(UnitEnumMeta[UnitEnum.Done].label).toBe("Finished");
     });

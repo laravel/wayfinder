@@ -37,6 +37,8 @@ class RouteMethod
         protected array $relatedRoutes = [],
         protected bool $tmpMethod = false,
         protected ?string $tmpMethodKey = null,
+        protected string $requestType = 'unknown',
+        protected string $responseType = 'unknown',
     ) {
         $this->name = TypeScript::safeMethod($this->jsMethod($route), 'Method');
 
@@ -69,6 +71,23 @@ class RouteMethod
             $this->withComponentFormMethod(),
             $this->withForm ? "{$this->name}.form = {$this->name}Form" : '',
         ]));
+    }
+
+    /**
+     * Whether the URL can end before this parameter. One with a default is
+     * always filled in, so leaving it out of a call says nothing about the rest.
+     */
+    public static function canBeLeftOff(RouteParameter $parameter): bool
+    {
+        return $parameter->optional && $parameter->default === null && ! $parameter->needsDefault;
+    }
+
+    /**
+     * Whether a call can leave this parameter without the value its URL needs.
+     */
+    public static function isChecked(RouteParameter $parameter): bool
+    {
+        return $parameter->needsDefault || self::hasNullableKey($parameter);
     }
 
     public static function hasNullableKey(RouteParameter $parameter): bool
@@ -111,6 +130,8 @@ class RouteMethod
                 named: $this->named,
                 tmpMethod: true,
                 tmpMethodKey: $keys[$index],
+                requestType: $this->requestType,
+                responseType: $this->responseType,
             );
 
             $output[] = $routeMethod->controllerMethod();
@@ -144,8 +165,8 @@ class RouteMethod
             ->quote();
 
         $func = TypeScript::arrowFunction($this->name)
-            ->export($this->named || ! $this->route->hasInvokableController())
-            ->returnType('RouteDefinition<"'.$this->route->verbs()->first()->actual.'">')
+            ->export(! $this->tmpMethod && ($this->named || ! $this->route->hasInvokableController()))
+            ->returnType($this->definitionType('RouteDefinition', $this->route->verbs()->first()->actual))
             ->body($object);
 
         if ($this->hasParameters) {
@@ -157,6 +178,13 @@ class RouteMethod
         $this->addDockblock($func);
 
         return $func;
+    }
+
+    protected function definitionType(string $type, string $verb): string
+    {
+        return $this->requestType === 'unknown' && $this->responseType === 'unknown'
+            ? "{$type}<\"{$verb}\">"
+            : "{$type}<\"{$verb}\", undefined, {$this->requestType}, {$this->responseType}>";
     }
 
     protected function addDockblock($block): void
@@ -186,10 +214,12 @@ class RouteMethod
         $tuple = TypeScript::tuple();
 
         foreach ($this->route->parameters() as $parameter) {
-            $types = array_map(
-                fn ($type) => TypeScript::fromSurveyorType($type),
-                $this->parameterTypes($parameter),
-            );
+            $types = $parameter->allowed !== null
+                ? array_map(fn ($value) => is_int($value) ? (string) $value : TypeScript::quote($value), $parameter->allowed)
+                : array_map(
+                    fn ($type) => TypeScript::fromSurveyorType($type),
+                    $this->parameterTypes($parameter),
+                );
             $baseTypes = $types;
 
             if ($parameter->key) {
@@ -336,11 +366,12 @@ class RouteMethod
 
             $body[] = "{$this->argsParam} = applyUrlDefaults({$this->argsParam})";
 
-            if ($this->route->parameters()->where('optional')->isNotEmpty()) {
+            if ($this->route->parameters()->contains(self::canBeLeftOff(...))) {
                 $optionalParams = $this->route
                     ->parameters()
-                    ->where('optional')
+                    ->filter(self::canBeLeftOff(...))
                     ->pluck('name')
+                    ->values()
                     ->toJson();
 
                 $body[] = "validateParameters({$this->argsParam}, {$optionalParams})";
@@ -372,7 +403,7 @@ class RouteMethod
                     $val = sprintf('(%s) ?? %s', $val, TypeScript::quote((string) $parameter->default));
                 }
 
-                if (self::hasNullableKey($parameter)) {
+                if (self::isChecked($parameter)) {
                     $val = sprintf('requireParameter(%s, "%s")', $val, $parameter->name);
                 }
 
@@ -382,7 +413,7 @@ class RouteMethod
             $body[] = TypeScript::constant($this->parsedArgsParam, $parsedArgsObject);
         }
 
-        $return = "return {$this->name}.definition.url";
+        $return = "return applyUrlBase({$this->name}.definition.url";
 
         if ($this->hasParameters) {
             $urlReplace = [];
@@ -398,7 +429,7 @@ class RouteMethod
                 );
             }
 
-            $urlReplace[] = '.replace(/\/+$/, "")';
+            $urlReplace[] = '.replace(/(.)\/+$/, "$1")';
 
             $urlReplace = implode(
                 PHP_EOL,
@@ -408,7 +439,7 @@ class RouteMethod
             $return .= PHP_EOL.$urlReplace;
         }
 
-        $return .= " + queryParams({$this->optionsParam})";
+        $return .= ") + queryParams({$this->optionsParam})";
 
         $body[] = $return;
 
@@ -444,7 +475,7 @@ class RouteMethod
         }
 
         $func->argument($this->optionsParam, 'RouteQueryOptions', true);
-        $func->returnType('RouteDefinition<"'.$verb->actual.'">');
+        $func->returnType($this->definitionType('RouteDefinition', $verb->actual));
 
         $body = TypeScript::object();
 
@@ -487,7 +518,7 @@ class RouteMethod
         }
 
         $func->argument($this->optionsParam, 'RouteQueryOptions', true);
-        $func->returnType('RouteFormDefinition<"'.$verb->formSafe.'">');
+        $func->returnType($this->definitionType('RouteFormDefinition', $verb->formSafe));
 
         $body = TypeScript::object();
 

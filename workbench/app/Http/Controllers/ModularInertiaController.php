@@ -20,4 +20,11 @@ class ModularInertiaController
             'terms' => true,
         ]);
     }
+
+    public function missing(): Response
+    {
+        return Inertia::render('errors/404', [
+            'path' => 'quay',
+        ]);
+    }
 }

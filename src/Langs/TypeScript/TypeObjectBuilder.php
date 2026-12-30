@@ -8,6 +8,8 @@ class TypeObjectBuilder implements Stringable
 {
     protected bool $inline = false;
 
+    protected bool $open = false;
+
     /**
      * @var list<ObjectKeyValueBuilder>
      */
@@ -16,6 +18,16 @@ class TypeObjectBuilder implements Stringable
     public function inline(): static
     {
         $this->inline = true;
+
+        return $this;
+    }
+
+    /**
+     * Whether the object holds more keys than the ones listed.
+     */
+    public function open(bool $open = true): static
+    {
+        $this->open = $open;
 
         return $this;
     }
@@ -32,6 +44,6 @@ class TypeObjectBuilder implements Stringable
 
     public function __toString(): string
     {
-        return '{ '.implode(', ', $this->keyValuePairs).' }';
+        return '{ '.implode(', ', [...$this->keyValuePairs, ...($this->open ? ['[key: string]: unknown'] : [])]).' }';
     }
 }

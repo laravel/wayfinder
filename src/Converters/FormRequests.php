@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Laravel\Ranger\Components\Route;
 use Laravel\Ranger\Components\Validator;
 use Laravel\Wayfinder\Langs\TypeScript;
+use Laravel\Wayfinder\Support\RouteTypes;
 use Laravel\Wayfinder\Validation\Rules;
 use ReflectionClass;
 
@@ -21,6 +22,10 @@ class FormRequests extends Converter
 
     public function add(?Validator $validator, Route $route): void
     {
+        if (RouteTypes::namespace($route) === null) {
+            return;
+        }
+
         if ($validator === null) {
             $this->nullValidators[$this->routeControllerRequestKey($route)] ??= [];
             $this->nullValidators[$this->routeControllerRequestKey($route)][] = $route;
@@ -28,10 +33,8 @@ class FormRequests extends Converter
             return;
         }
 
-        if ($route->hasController()) {
-            $this->controllers[$this->routeControllerRequestKey($route)] ??= [];
-            $this->controllers[$this->routeControllerRequestKey($route)][] = [$validator, $route];
-        }
+        $this->controllers[$this->routeControllerRequestKey($route)] ??= [];
+        $this->controllers[$this->routeControllerRequestKey($route)][] = [$validator, $route];
     }
 
     public function convert(): void
@@ -48,7 +51,7 @@ class FormRequests extends Converter
             );
 
             foreach ($info as $i) {
-                $block->referenceMethod($i[1]->controller(), $i[1]->method(), $i[1]->controllerPath());
+                RouteTypes::reference($block, $i[1]);
             }
 
             $block->link($validator->name, (new ReflectionClass($validator->name))->getFileName());
@@ -68,27 +71,118 @@ class FormRequests extends Converter
 
     protected function resolveDefinition($rules): string
     {
-        $rulesCollection = collect($rules);
+        $tree = $this->buildTree($this->flattenRules($rules));
 
-        $internalDefinition = $rulesCollection
-            ->map(fn ($fieldRules, $key) => $this->toDefinition($fieldRules, $key, 1, $rulesCollection))
-            ->values()
-            ->implode(PHP_EOL);
-
-        if ($internalDefinition === '') {
+        if ($tree['children'] === []) {
             return self::DEFAULT;
         }
 
-        return '{'.$internalDefinition.'}';
+        return $this->renderObject($tree['children']);
+    }
+
+    /**
+     * Rules arrive keyed by Laravel's dotted paths ("meta.keywords.*"), or
+     * occasionally already nested, so both are brought to dotted form.
+     *
+     * @return array<string, Collection>
+     */
+    protected function flattenRules($rules, string $prefix = ''): array
+    {
+        $flat = [];
+
+        foreach ($rules as $key => $value) {
+            $path = $prefix.$key;
+
+            if ($value instanceof Collection) {
+                $value = $value->all();
+            }
+
+            if (is_array($value) && ! array_is_list($value)) {
+                $flat += $this->flattenRules($value, $path.'.');
+
+                continue;
+            }
+
+            $flat[$path] = collect($value);
+        }
+
+        return $flat;
+    }
+
+    /**
+     * @param  array<string, Collection>  $rules
+     */
+    protected function buildTree(array $rules): array
+    {
+        $root = ['rules' => null, 'children' => []];
+
+        foreach ($rules as $path => $fieldRules) {
+            $node = &$root;
+
+            foreach (explode('.', (string) $path) as $segment) {
+                $node['children'][$segment] ??= ['rules' => null, 'children' => []];
+                $node = &$node['children'][$segment];
+            }
+
+            $node['rules'] = $fieldRules;
+            unset($node);
+        }
+
+        return $root;
+    }
+
+    protected function renderObject(array $children, string $path = ''): string
+    {
+        $fields = collect($children)
+            ->reject(fn ($node, $key) => $key === '*')
+            ->map(fn ($node, $key) => TypeScript::quoteKey((string) $key)
+                .($this->isRequired($node, $path) ? '' : '?')
+                .': '.$this->renderNode($node, ltrim("{$path}.{$key}", '.')));
+
+        return '{ '.$fields->implode(', ').' }';
+    }
+
+    protected function renderNode(array $node, string $path = ''): string
+    {
+        $rules = $node['rules'] ? new Rules($node['rules']) : null;
+        $children = $node['children'];
+
+        if ($children === []) {
+            return $rules?->resolveFieldType() ?? 'unknown';
+        }
+
+        $type = array_keys($children) === ['*']
+            ? $this->arrayOf($this->renderNode($children['*'], $path.'.*'))
+            : $this->renderObject($children, $path);
+
+        return $rules?->isNullable() ? $type.' | null' : $type;
+    }
+
+    protected function arrayOf(string $type): string
+    {
+        return str_contains($type, '|') ? "({$type})[]" : "{$type}[]";
+    }
+
+    /**
+     * A parent without rules of its own must be present whenever one of its
+     * named children is required, matching how Laravel validates dotted keys.
+     */
+    protected function isRequired(array $node, string $parent = ''): bool
+    {
+        if ($node['rules']) {
+            $rules = new Rules($node['rules']);
+
+            return $rules->isRequired() || ($parent !== '' && $rules->isRequiredWith($parent));
+        }
+
+        return collect($node['children'])
+            ->reject(fn ($child, $key) => $key === '*')
+            ->contains(fn ($child) => $this->isRequired($child));
     }
 
     protected function routeControllerRequestKey(Route $route): string
     {
-        return TypeScript::fqn(
-            $route->controller(),
-            ucwords($route->method()),
-            'Request',
-        );
+        return RouteTypes::namespace($route).'\\Request';
     }
 
     protected function addControllerDefinition(array $routes, string $definition): void
@@ -96,92 +190,12 @@ class FormRequests extends Converter
         $type = TypeScript::type('Request', $definition)->export();
 
         foreach ($routes as $route) {
-            $type->referenceMethod(
-                $route->controller(),
-                $route->method(),
-                $route->controllerPath(),
-            );
+            RouteTypes::reference($type, $route);
         }
 
         TypeScript::addFqnToNamespaced(
             $this->routeControllerRequestKey($routes[0]),
             $type,
         );
-    }
-
-    protected function toDefinition($rules, $key, $indent = 1, ?Collection $allRules = null)
-    {
-        $rawKey = $key;
-        $key = TypeScript::quoteKey($key);
-        $def = TypeScript::indent($key, $indent);
-
-        if ($this->isRuleList($rules)) {
-            $collection = $rules instanceof Collection ? $rules : collect($rules);
-            $elementType = $allRules ? $this->resolveElementType($allRules, (string) $rawKey) : null;
-            $rulesHelper = new Rules($collection, $elementType);
-
-            if ($rulesHelper->isRequired()) {
-                $def .= ': ';
-            } else {
-                $def .= '?: ';
-            }
-
-            $def .= $rulesHelper->resolveFieldType().';';
-
-            return $def;
-        }
-
-        $wildcard = in_array('*', array_keys($rules instanceof Collection ? $rules->all() : $rules));
-        $subDef = '';
-
-        foreach ($rules as $subKey => $subRules) {
-            if ($subKey === '*') {
-                foreach ($subRules as $grandKey => $subRule) {
-                    $subDef .= PHP_EOL.$this->toDefinition($subRule, $grandKey, $indent + 1);
-                }
-            } else {
-                $subDef .= PHP_EOL.$this->toDefinition($subRules, $subKey, $indent + 1);
-            }
-        }
-
-        // Match any colon without a preceding question mark
-        if (preg_match('/(?<!\?)\:/', $subDef) || $wildcard) {
-            // If anything below is required,
-            // we need to ensure the parent is also required
-            $def .= ': {';
-        } else {
-            $def .= '?: {';
-        }
-
-        $def .= $subDef;
-
-        if ($wildcard) {
-            $def .= PHP_EOL.TypeScript::indent('}[]');
-        } else {
-            $def .= PHP_EOL.TypeScript::indent('}');
-        }
-
-        return $def;
-    }
-
-    protected function resolveElementType(Collection $allRules, string $key): ?string
-    {
-        $wildcardKey = $key.'.*';
-        $wildcardRules = $allRules->get($wildcardKey);
-
-        if (! $this->isRuleList($wildcardRules)) {
-            return null;
-        }
-
-        return (new Rules(
-            $wildcardRules instanceof Collection ? $wildcardRules : collect($wildcardRules),
-            $this->resolveElementType($allRules, $wildcardKey),
-        ))->resolveFieldType();
-    }
-
-    protected function isRuleList(mixed $rules): bool
-    {
-        return ($rules instanceof Collection && array_is_list($rules->all()))
-            || (is_array($rules) && array_is_list($rules));
     }
 }

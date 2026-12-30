@@ -4,6 +4,7 @@ namespace Laravel\Wayfinder\Converters;
 
 use Laravel\Ranger\Components\ResourceResponse;
 use Laravel\Ranger\Components\Route;
+use Laravel\Surveyor\Types\ArrayType;
 use Laravel\Surveyor\Types\Contracts\Type;
 use Laravel\Wayfinder\Langs\TypeScript;
 
@@ -11,10 +12,6 @@ class ResourceData extends Converter
 {
     public function convert(ResourceResponse $response, Route $route): ?string
     {
-        if (! $route->hasController()) {
-            return null;
-        }
-
         $dataType = $this->dataType($response->data);
 
         if ($response->isCollection) {
@@ -29,10 +26,23 @@ class ResourceData extends Converter
             return $dataType;
         }
 
+        $additional = $response->additional;
+
+        if (isset($additional[$wrap])) {
+            $data = is_array($response->data) ? new ArrayType($response->data) : $response->data;
+
+            // Laravel joins the two with array_merge_recursive().
+            $dataType = ! $response->isCollection && $data instanceof ArrayType && $additional[$wrap] instanceof ArrayType
+                ? TypeScript::fromSurveyorType($data->mergedWith($additional[$wrap]))
+                : 'unknown';
+
+            unset($additional[$wrap]);
+        }
+
         $outer = TypeScript::typeObject();
         $outer->key($wrap)->value($dataType);
 
-        foreach ($response->additional as $key => $type) {
+        foreach ($additional as $key => $type) {
             $value = $type instanceof Type ? TypeScript::fromSurveyorType($type) : (string) $type;
             $outer->key($key)->value($value);
         }

@@ -9,6 +9,8 @@ class ObjectBuilder implements Stringable
 {
     protected bool $inline = false;
 
+    protected bool $open = false;
+
     protected ?string $satisfies = null;
 
     /**
@@ -38,6 +40,16 @@ class ObjectBuilder implements Stringable
         return $this;
     }
 
+    /**
+     * Whether the object holds more keys than the ones listed.
+     */
+    public function open(bool $open = true): static
+    {
+        $this->open = $open;
+
+        return $this;
+    }
+
     public function inline(): static
     {
         $this->inline = true;
@@ -54,12 +66,8 @@ class ObjectBuilder implements Stringable
         $object = '{';
         $object .= $this->inline ? ' ' : PHP_EOL;
 
-        $pairs = $this->inline
-            ? $this->keyValuePairs
-            : array_map(
-                fn ($pair) => TypeScript::indent($pair),
-                $this->keyValuePairs,
-            );
+        $pairs = $this->open ? [...$this->keyValuePairs, '[key: string]: unknown'] : $this->keyValuePairs;
+        $pairs = $this->inline ? $pairs : array_map(fn ($pair) => TypeScript::indent($pair), $pairs);
 
         $glue = $this->inline ? ', ' : ','.PHP_EOL;
         $object .= implode($glue, $pairs);
