@@ -124,6 +124,7 @@ Then run your type check. These are the changes most likely to show up:
 | A property that is only documented, such as `posts_count` | Required | Optional, unless the table can't be read |
 | A field with only an `exists` or `unique` rule | `string` | `string \| number` |
 | A model whose table can't be read | Only the known keys | The known keys, and any other as `unknown` |
+| A class Wayfinder has no type for, such as a data object | Its name, which usually meant `any` | `unknown`. If another tool declares the type globally, list the class in `generate.global_types`. |
 
 If code of yours works around one of these, such as a cast, you can remove it.
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Registry;
 
+use App\Data\Price;
 use App\Models\Product;
 use Illuminate\Container\Container;
 use Laravel\Surveyor\Analyzer\ModelAnalyzer;
@@ -19,6 +20,23 @@ class TypeScriptConverterTest extends TestCase
         parent::setUp();
 
         $this->converter = new TypeScriptConverter;
+    }
+
+    protected function tearDown(): void
+    {
+        TypeScript::useGlobalTypes([]);
+
+        parent::tearDown();
+    }
+
+    public function test_a_class_matching_a_global_type_refers_to_it(): void
+    {
+        TypeScript::useGlobalTypes(['\\App\\Data\\*']);
+
+        $price = (new Types\ClassType(Price::class))->nullable();
+
+        $this->assertSame('(globalThis.App.Data.Price | null)[]', $this->converter->convert(Types\Type::arrayShape(Types\Type::int(), $price)));
+        $this->assertSame([], TypeScript::referencedRoots($this->converter->convert($price)));
     }
 
     public function test_a_key_named_after_its_type_keeps_its_type(): void

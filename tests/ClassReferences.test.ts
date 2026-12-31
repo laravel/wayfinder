@@ -8,6 +8,12 @@ describe("class references", () => {
         expectTypeOf<Props["price"]>().toBeUnknown();
     });
 
+    test("a class matching global_types refers to the global declaration", () => {
+        expectTypeOf<Props["globalPrice"]>().toEqualTypeOf<{ cents: number; formatted: string }>();
+        expectTypeOf<Props["globalPrices"]>().toEqualTypeOf<{ cents: number; formatted: string }[]>();
+        expectTypeOf<App.Events.PriceChanged["price"]>().toEqualTypeOf<{ cents: number; formatted: string }>();
+    });
+
     test("Foo::class is a string, not an instance", () => {
         expectTypeOf<Props["ownerClass"]>().toEqualTypeOf<string>();
     });

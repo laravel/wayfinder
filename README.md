@@ -569,6 +569,18 @@ defineProps<Inertia.Pages.Dashboard>();
 </script>
 ```
 
+### Types From Other Tools
+
+A class Wayfinder has no type for becomes `unknown`. If another tool declares its type globally, as `spatie/laravel-typescript-transformer` does for data objects, list the class in `config/wayfinder.php`:
+
+```php
+'generate' => [
+    'global_types' => ['App\\Data\\*'],
+],
+```
+
+Wayfinder then refers to the global type, such as `globalThis.App.Data.SeatRow`, wherever it would have written the class. It doesn't check that the type exists, so make sure the file that declares it is part of your TypeScript project.
+
 ### Shared Data
 
 Wayfinder also types your shared Inertia data from the `HandleInertiaRequests` middleware:
@@ -948,6 +960,8 @@ return [
         'environment_variables' => env('WAYFINDER_GENERATE_ENVIRONMENT_VARIABLES', true),
         'enums' => env('WAYFINDER_GENERATE_ENUMS', true),
         'enum_methods' => env('WAYFINDER_GENERATE_ENUM_METHODS', false),
+        // Classes whose types another tool declares globally (e.g. 'App\\Data\\*')
+        'global_types' => [],
     ],
 
     'cache' => [
@@ -979,6 +993,7 @@ return [
 | `generate.environment_variables` | Generate Vite env variable types       | `true`                    |
 | `generate.enums`                 | Generate PHP enum types                | `true`                    |
 | `generate.enum_methods`          | Resolve enum methods for each case     | `false`                   |
+| `generate.global_types`          | Classes whose types are declared globally by another tool | `[]`   |
 | `cache.enabled`                  | Enable caching for faster regeneration | `true`                    |
 | `cache.directory`                | Directory for cache files              | `storage/wayfinder-cache` |
 | `memory_limit`                   | What to run generation under           | `null`                    |
