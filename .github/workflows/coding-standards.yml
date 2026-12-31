@@ -18,6 +18,8 @@ jobs:
       php: "8.3"
 
   format:
+    # head_ref only exists in this repository, and a fork could not be pushed to anyway
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
