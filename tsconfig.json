@@ -24,7 +24,8 @@
     "include": [
         "workbench/resources/js/**/*.ts",
         "resources/js/**/*.ts",
-        "tests/**/*.ts"
+        "tests/**/*.ts",
+        "workbench/types/**/*.d.ts"
     ],
     "exclude": ["node_modules", "dist"]
 }

@@ -3,6 +3,7 @@
 namespace Laravel\Wayfinder\Langs;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Laravel\Surveyor\Types\Contracts\Type;
 use Laravel\Wayfinder\Langs\TypeScript\ArrowFunctionBuilder;
 use Laravel\Wayfinder\Langs\TypeScript\ObjectBuilder;
@@ -22,6 +23,9 @@ class TypeScript
 
     /** @var array<string, true> */
     protected static array $rootAliases = [];
+
+    /** @var list<string> */
+    protected static array $globalTypes = [];
 
     public static function reset(): void
     {
@@ -299,12 +303,30 @@ class TypeScript
     }
 
     /**
+     * @param  list<string>  $patterns  Classes whose types are declared globally, outside the generated files
+     */
+    public static function useGlobalTypes(array $patterns): void
+    {
+        self::$globalTypes = array_map(fn (string $pattern) => ltrim($pattern, '\\'), $patterns);
+    }
+
+    public static function isGlobalType(string $class): bool
+    {
+        return Str::is(self::$globalTypes, ltrim($class, '\\'));
+    }
+
+    /**
      * Only the generator knows, once every converter has run, which classes
      * received a type of their own, so references stay marked until then.
      */
     public static function classReference(string $class): string
     {
         $name = str_replace('\\', '.', ltrim($class, '\\'));
+
+        // types.d.ts has namespaces of its own, which would hide a global one with the same name.
+        if (self::isGlobalType($class)) {
+            return "globalThis.{$name}";
+        }
 
         return "\u{27EA}wayfinder:{$name}\u{27EB}";
     }

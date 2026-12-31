@@ -34,6 +34,8 @@ return [
         'environment_variables' => env('WAYFINDER_GENERATE_ENVIRONMENT_VARIABLES', true),
         'enums' => env('WAYFINDER_GENERATE_ENUMS', true),
         'enum_methods' => env('WAYFINDER_GENERATE_ENUM_METHODS', false),
+        // Classes whose types another tool declares globally (e.g. 'App\\Data\\*')
+        'global_types' => [],
     ],
 
     'cache' => [

@@ -39,6 +39,6 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Config::set('wayfinder.generate.global_types', ['App\\Data\\*']);
     }
 }

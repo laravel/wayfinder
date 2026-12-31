@@ -129,6 +129,7 @@ class TypeScriptConverter extends AbstractConverter
         }
 
         $matched = match (true) {
+            TypeScript::isGlobalType($class) => TypeScript::classReference($class),
             $class === Stringable::class => 'string',
             $class === AsStringable::class => 'string',
             is_a($class, DateTimeInterface::class, true) => 'string',

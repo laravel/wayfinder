@@ -4,6 +4,7 @@
         "skipLibCheck": false
     },
     "include": [
-        "workbench/resources/js/wayfinder/**/*.ts"
+        "workbench/resources/js/wayfinder/**/*.ts",
+        "workbench/types/**/*.d.ts"
     ]
 }
